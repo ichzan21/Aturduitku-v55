@@ -18,6 +18,7 @@ export const incomeCategoryLabel=tx=>{
   const custom=String(tx?.customKat||"").trim();
   if(custom) return custom;
   const stored=typeof tx?.katId==="string"?tx.katId.trim():"";
+  if(tx?.incomeCategoryAuto===false&&stored) return stored;
   const inferred=inferIncomeCategory(tx?.ket);
   if(inferred&&(!stored||stored==="Lainnya"||stored==="Gaji")) return inferred;
   return stored||inferred||"Lainnya";
@@ -27,6 +28,9 @@ export const normalizeIncomeTransaction=tx=>{
   if(tx?.tipe!=="pemasukan") return tx;
   const custom=String(tx?.customKat||"").trim();
   const stored=typeof tx?.katId==="string"?tx.katId.trim():"";
+  if(tx.incomeCategoryAuto===false&&(custom||KAT_IN.includes(stored))) {
+    return {...tx,katId:custom?"Lainnya":stored};
+  }
   const inferred=inferIncomeCategory(tx?.ket);
   const category=custom
     ? "Lainnya"

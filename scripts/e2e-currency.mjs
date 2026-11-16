@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import { isDeepStrictEqual } from 'node:util';
-import { CURRENCIES, formatMoney, formatMoneyInput } from '../src/moneyFormat.js';
+import { CURRENCIES, formatMoney, formatMoneyEditing } from '../src/moneyFormat.js';
 import { moneyNumber } from '../src/financeLedger.js';
 
 if(!process.env.E2E_EMAIL||!process.env.E2E_PASSWORD) throw new Error('QA credentials required');
@@ -109,7 +109,7 @@ try {
     assert.equal(moneyNumber(recorded.dompet[0].saldo),Math.round((500-amount)*1000)/1000);
     assert.ok((await page.locator('body').innerText()).includes(formatMoney(amount,code)));
     await page.getByRole('button',{name:'Edit nama dan detail transaksi',exact:true}).first().click();
-    assert.equal(await modal.locator('#transaction-amount').inputValue(),formatMoneyInput(amount,code));
+    assert.equal(await modal.locator('#transaction-amount').inputValue(),formatMoneyEditing(amount,code));
     amount=code==='TND'?12.346:12.35;
     await modal.locator('#transaction-amount').fill(String(amount));
     await modal.getByRole('button',{name:'Simpan Perubahan',exact:true}).click();
@@ -117,7 +117,7 @@ try {
     await page.waitForFunction(expected=>JSON.parse(localStorage.getItem('aturduitku_data')).txs.some(tx=>tx.ket==='Pecahan QA'&&tx.jml===expected),amount);
     assert.equal(moneyNumber((await local()).dompet[0].saldo),Math.round((500-amount)*1000)/1000);
     await navigate('Dompet');await page.getByRole('button',{name:'Cocokkan saldo',exact:true}).first().click();
-    assert.equal(await modal.locator('input[inputmode="decimal"]').inputValue(),formatMoneyInput(moneyNumber((await local()).dompet[0].saldo),code));
+    assert.equal(await modal.locator('input[inputmode="decimal"]').inputValue(),formatMoneyEditing(moneyNumber((await local()).dompet[0].saldo),code));
     await page.locator('.modal-overlay').click({position:{x:2,y:2}});await page.locator('.modal-overlay').waitFor({state:'hidden'});
     await saved();
     await navigate('Laporan');

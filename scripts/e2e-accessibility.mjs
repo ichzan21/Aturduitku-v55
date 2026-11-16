@@ -238,7 +238,13 @@ async function runCase(width, theme) {
       await dialog.waitFor();await trap(dialog);await audit('notification-dialog');
       await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});await restored(trigger);
       await trigger.click();await dialog.waitFor();
-      await page.mouse.click(2,450);await dialog.waitFor({state:'hidden'});await restored(trigger);
+      const bounds=await dialog.boundingBox();
+      if(bounds.x>2)await page.mouse.click(bounds.x/2,450);
+      else{
+        await page.mouse.click(2,450);assert.equal(await dialog.isVisible(),true,'A full-width panel must not dismiss when its content is clicked');
+        await dialog.getByRole('button',{name:'Tutup notifikasi',exact:true}).click();
+      }
+      await dialog.waitFor({state:'hidden'});await restored(trigger);
     });
     if(width<900)await check('mobile-overlay-navigation',async()=>{
       await navigate('Home');

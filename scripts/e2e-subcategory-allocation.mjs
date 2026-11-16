@@ -58,7 +58,7 @@ try {
     await input('Utensil care').fill(code==='IDR'?'1000':'10.5');
     await input('Utensil care').fill('');await input('Utensil care').blur();
     await page.waitForFunction(expected=>{const b=JSON.parse(localStorage.getItem('aturduitku_data')).budgets[0];return Number(String(b.sub[0].alokasi).replace(',','.'))===expected&&b.sub[1].alokasi==='0';},target);
-    assert.equal(await input('Clothing care').inputValue(),money.fmtN(target));
+    assert.equal(await input('Clothing care').inputValue(),money.editN(target));
     const card=page.getByTestId('budget-category-card');
     assert.ok((await card.getByTestId('budget-total-allocation').innerText()).includes(money.IDR(target)));
     assert.equal(await card.getByRole('button',{name:/1 transaksi/}).count(),1,'Allocation edits do not alter realization');
@@ -68,15 +68,15 @@ try {
     const november=structuredClone((await local()).budgets[0]);
     assert.equal(november.alokasi,'0');assert.deepEqual(november.sub[2],baseline.budgets[0].sub[2]);
     await page.getByRole('button',{name:'Bulan budget sebelumnya',exact:true}).click();
-    assert.equal(await input('Clothing care').inputValue(),money.fmtN('100'),'October allocation stays unchanged');
+    assert.equal(await input('Clothing care').inputValue(),money.editN('100'),'October allocation stays unchanged');
     await page.getByRole('button',{name:'Bulan budget berikutnya',exact:true}).click();
-    assert.equal(await input('Clothing care').inputValue(),money.fmtN(target));
+    assert.equal(await input('Clothing care').inputValue(),money.editN(target));
     await saved();
     assert.deepEqual(cloud.data.budgetPeriods['2026-10'][0],baseline.budgetPeriods['2026-10'][0]);
     assert.deepEqual(cloud.data.txs,baseline.txs);assert.deepEqual(cloud.data.dompet,baseline.dompet);
     await page.evaluate(()=>localStorage.removeItem('aturduitku_data'));await page.reload();await page.getByTestId('page-title').waitFor();await navigate();
     assert.equal(moneyNumber((await local()).budgets[0].sub[0].alokasi),target,'Cloud-only reload restores the edit');
-    assert.equal(await input('Clothing care').inputValue(),money.fmtN(target));
+    assert.equal(await input('Clothing care').inputValue(),money.editN(target));
     const overflow=await card.evaluate(element=>[element,...element.querySelectorAll('[data-testid="budget-subcategory-row"]'),...element.querySelectorAll('input')].some(node=>node.scrollWidth>node.clientWidth+1));
     assert.equal(overflow,false,'Subcategory names and amount controls must fit');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);

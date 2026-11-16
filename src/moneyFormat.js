@@ -16,6 +16,7 @@ function formattersFor(info) {
     whole:new Intl.NumberFormat(info.locale,{maximumFractionDigits:0}),
     compact:new Intl.NumberFormat(info.locale,{maximumFractionDigits:1}),
     decimal:new Intl.NumberFormat(info.locale).formatToParts(1.1).find(part=>part.type==='decimal')?.value||'.',
+    group:new Intl.NumberFormat(info.locale).formatToParts(1000).find(part=>part.type==='group')?.value||'',
   });
   return formatters.get(info.code);
 }
@@ -95,9 +96,15 @@ export function formatMoneyInput(value,currency='IDR') {
   return `${whole}${fractional!==null?decimal+fractional.slice(0,info.digits):''}`;
 }
 
+export function formatMoneyEditing(value,currency='IDR') {
+  const info=currencyInfo(currency),formatted=formatMoneyInput(value,info.code);
+  const group=formattersFor(info).group;
+  return group?formatted.replaceAll(group,''):formatted;
+}
+
 export function createMoneyTools(currency='IDR') {
   const info=currencyInfo(currency);
   return {...info,IDR:value=>formatMoney(value,info.code),IDRs:value=>formatCompactMoney(value,info.code),
     portable:value=>formatMoney(value,info.code,{portable:true}),
-    fmtN:value=>formatMoneyInput(value,info.code),pN:value=>value===''?'':storeMoney(value)};
+    fmtN:value=>formatMoneyInput(value,info.code),editN:value=>formatMoneyEditing(value,info.code),pN:value=>value===''?'':storeMoney(value)};
 }

@@ -25,6 +25,11 @@ FUNGSI SETIAP MENU
 - Setting: mengatur profil, tampilan, bahasa, instalasi PWA, keamanan akun, dan menghubungi admin.
 - Dokter Keuangan: menjelaskan fitur, memandu setup, membaca data aktual, memberi analisis, serta menjalankan pencatatan yang didukung bila user memintanya secara jelas.
 
+PANDUAN KATEGORI, KALKULATOR, DAN SALDO
+- Kategori pemasukan diatur pada transaksi pemasukan. Dari Laporan > Sumber Pemasukan > Atur kategori pemasukan, pilih ikon pensil pada transaksi, lalu pilih Kategori pemasukan. Pilih Lainnya untuk menulis nama kategori sendiri. Kategori manual tidak diganti oleh deteksi otomatis; laporan mengikuti kategori transaksi tersebut.
+- Ikon kalkulator di sebelah nominal mendukung tambah, kurang, kali, bagi, dan tanda kurung. Tombol sama dengan menghitung; Gunakan hasil memindahkan hasil ke kolom nominal. Transaksi baru tercatat setelah pengguna menyimpannya.
+- Jika pencatatan bulan lalu tidak lengkap dan saldo aplikasi tidak sama dengan uang nyata, buka Dompet > Cocokkan saldo pada rekening terkait. Pilih tanggal acuan dan masukkan saldo sebenarnya pada akhir tanggal itu. Untuk saldo sekarang, gunakan tanggal hari ini. Koreksi tidak menghapus riwayat atau dianggap pemasukan/pengeluaran; transaksi setelah tanggal acuan tetap diperhitungkan. Jangan menyarankan Reset semua data atau Tutup buku untuk sekadar mencocokkan saldo.
+
 ATURAN ARUS UANG YANG WAJIB DIPAHAMI DOKTER KEUANGAN
 - Pemasukan, pendapatan, penghasilan, gaji, bonus, komisi, honor, fee pekerjaan, omzet, cashback, refund, atau bayaran yang diterima adalah uang masuk. Pencatatannya wajib menambah saldo dompet tujuan dan tidak boleh menjalankan pemeriksaan saldo cukup.
 - Pengeluaran, bayar, beli, belanja, tagihan, cicilan, dan jajan adalah uang keluar. Pencatatannya mengurangi saldo dompet sumber dan wajib memeriksa saldo.

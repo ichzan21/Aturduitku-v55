@@ -25,6 +25,7 @@ export default defineConfig({
           if (id.includes('firebase')) return 'firebase-vendor';
           if (id.includes('recharts') || id.includes('d3-')) return 'charts-vendor';
           if (id.includes('pdfjs-dist')) return 'pdf-vendor';
+          if (/\/node_modules\/(mathjs|typed-function|complex\.js|fraction\.js|decimal\.js|seedrandom|tiny-emitter|escape-latex|javascript-natural-sort)\//.test(id)) return 'calculator-vendor';
           return 'vendor';
         },
       },

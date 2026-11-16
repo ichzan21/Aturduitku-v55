@@ -1,6 +1,6 @@
 import React, { Suspense, useState, useEffect, useMemo, useRef, useCallback, createContext, useContext } from "react";
 import { createPortal } from "react-dom";
-import { Search, X, ArrowUpRight, Calculator as CalculatorIcon } from "lucide-react";
+import { Search, X, ArrowUpRight, Delete, Calculator as CalculatorIcon } from "lucide-react";
 import DialogSurface from "./DialogSurface.jsx";
 import Field from "./Field.jsx";
 import EnvelopeHistory from "./EnvelopeHistory.jsx";
@@ -282,7 +282,7 @@ const TR = {
     ob_feat5:"Import mutasi bank",
     ob_start:"Mulai Setup",
     ob_steps:"Setup cepat • 3 langkah • < 1 menit",
-    ob_local:"Data tersimpan lokal • Tidak ada server",
+    ob_local:"Selesaikan setup untuk menyimpan data ke akun.",
     ob_nameQ:"Siapa namamu?",
     ob_nameHint:"Biar AturDuitku bisa menyapa kamu secara personal",
     ob_namePh:"Masukkan namamu...",
@@ -622,7 +622,7 @@ const TR = {
     ob_feat5:"Import bank statements",
     ob_start:"Get Started",
     ob_steps:"Quick setup • 3 steps • < 1 min",
-    ob_local:"Data stored locally • No server",
+    ob_local:"Complete setup to save your data to your account.",
     ob_nameQ:"What's your name?",
     ob_nameHint:"So AturDuitku can greet you personally",
     ob_namePh:"Enter your name...",
@@ -1049,10 +1049,10 @@ const CalcButton=({onClick})=>{
 };
 const CurIn=({value,onChange,placeholder="0",style={},...inputProps})=>{
   const T=useT();
-  const {fmtN,pN,code,digits}=useMoney();
+  const {editN,pN,code,digits}=useMoney();
   return(
-    <input {...inputProps} value={fmtN(value)} onChange={e=>onChange(parseMoneyInput(e.target.value,code))}
-      onFocus={e=>{if(!value||pN(String(value))==="0"){onChange("");setTimeout(()=>{e.target.value="";},0);}}}
+    <input {...inputProps} value={editN(value)} onChange={e=>onChange(parseMoneyInput(e.target.value,code))}
+      onFocus={()=>{if(!value||pN(String(value))==="0")onChange("");}}
       onBlur={()=>{if(!value||value===""){onChange("0");}}}
       placeholder={placeholder} inputMode={digits?"decimal":"numeric"}
       style={{width:"100%",padding:"9px 12px",border:`1.5px solid ${T.inputBorder}`,borderRadius:9,fontSize:13,outline:"none",background:T.input,color:T.text,fontFamily:"inherit",...style}}
@@ -1063,29 +1063,75 @@ const CurIn=({value,onChange,placeholder="0",style={},...inputProps})=>{
 // ─── CALCULATOR ───────────────────────────────────────────────────────────────
 const Calculator=({value,onChange,onClose})=>{
   const T=useT();
-  const {fmtN,digits,code}=useMoney();
-  const [disp,setDisp]=useState(String(value||"0").replace(',','.'));
+  const {IDR,digits}=useMoney();
+  const english=T.lang==="en";
+  const [disp,setDisp]=useState(String(N(value||0)));
+  const [result,setResult]=useState(null);
+  const [error,setError]=useState("");
+  const [engine,setEngine]=useState(null);
+  const [engineFailed,setEngineFailed]=useState(false);
+  useEffect(()=>{
+    let active=true;
+    import("./moneyCalculation.js").then(module=>{if(active)setEngine(module);}).catch(()=>{if(active)setEngineFailed(true);});
+    return()=>{active=false;};
+  },[]);
   const [closing,close]=useDismissAnimation(onClose,240);
   const compact=typeof window!=="undefined"&&window.matchMedia("(max-width: 899px)").matches;
-  const press=k=>{
-    if(k==="C"){setDisp("0");return;}
-    if(k==="⌫"){setDisp(p=>p.length>1?p.slice(0,-1):"0");return;}
-    if(k==="✓"){onChange(parseMoneyInput(disp,code));close();return;}
-    if(k==="."){if(digits)setDisp(p=>p.includes(".")?p:p+".");return;}
-    setDisp(p=>p==="0"?k:p+k);
+  const calculate=()=>{
+    if(!engine)return null;
+    const computed=engine.calculateMoneyExpression(disp,digits);
+    const messages={invalid:english?"Check the calculation.":"Periksa kembali perhitungannya.",zero_division:english?"Cannot divide by zero.":"Tidak bisa membagi dengan nol.",too_large:english?"The result is too large.":"Hasil perhitungan terlalu besar."};
+    setError(computed.error?messages[computed.error]:"");
+    setResult(computed.error?null:computed.value);
+    return computed.error?null:computed.value;
   };
-  const keys=["7","8","9","⌫","4","5","6","C","1","2","3","","0",".",""," ✓"];
+  const press=k=>{
+    if(k==="="){calculate();return;}
+    setError("");
+    if(k==="C"){setDisp("0");setResult(null);return;}
+    if(k==="backspace"){setDisp(p=>p.length>1?p.slice(0,-1):"0");setResult(null);return;}
+    const operator=["+","-","*","/"].includes(k);
+    setDisp(previous=>{
+      const base=result!==null?(operator?String(result):"0"):previous;
+      if(base.length>=120)return base;
+      if(k==="."){
+        if((base.split(/[+*/()\-]/).at(-1)||"").includes("."))return base;
+        return /[+*/()\-]$/.test(base)?base+"0.":base+".";
+      }
+      if(operator&&k!=="-"&&/[+*/-]$/.test(base))return base.replace(/[+*/-]+$/,"")+k;
+      return base==="0"&&/^[\d(]$/.test(k)?k:base+k;
+    });
+    setResult(null);
+  };
+  const keys=["C","(",")","backspace","7","8","9","/","4","5","6","*","1","2","3","-","0",".","=","+"];
+  const symbols={"/":"÷","*":"×","-":"−",backspace:<Delete size={19} aria-hidden="true"/>};
+  const keyNames={C:english?"Clear all (C)":"Hapus semua (C)",backspace:english?"Backspace":"Hapus satu angka","/":english?"Divide (÷)":"Bagi (÷)","*":english?"Multiply (×)":"Kali (×)","-":english?"Subtract (−)":"Kurang (−)","+":english?"Add (+)":"Tambah (+)","=":english?"Equals (=)":"Hitung (=)"};
+  const applyResult=()=>{
+    const computed=calculate();
+    if(computed===null)return;
+    if(computed<0){setError(english?"The amount cannot be negative.":"Nominal tidak boleh negatif.");return;}
+    close(()=>onChange(storeMoney(computed)));
+  };
   const content=(
-    <div className={`sidebar-overlay ${closing?"closing":""}`} style={{cursor:"pointer",position:"fixed",touchAction:"none",overscrollBehavior:"none",inset:0,background:"rgba(0,0,0,.5)",display:"flex",alignItems:compact?"flex-end":"center",justifyContent:"center",zIndex:9999,padding:compact?0:20}} onClick={()=>close()}>
-      <DialogSurface onDismiss={()=>close()} aria-label={T.lang==="en"?"Calculator":"Kalkulator"} className={`sheet-in ${closing?"closing":""}`} style={{cursor:"pointer",background:T.card,borderRadius:compact?"24px 24px 0 0":20,padding:"22px 22px calc(env(safe-area-inset-bottom, 0px) + 22px)",width:"100%",maxWidth:380,maxHeight:"min(520px, calc(var(--app-height, 100dvh) - 18px))",overflowY:"auto",boxShadow:T.shadowMd}} onClick={e=>e.stopPropagation()}>
-        <div style={{textAlign:"right",fontSize:28,fontWeight:900,color:T.text,marginBottom:14,padding:"6px 12px",background:T.cardAlt,borderRadius:10}}>{fmtN(disp.replace('.',','))||"0"}</div>
+    <div className={`sidebar-overlay ${closing?"closing":""}`} style={{position:"fixed",overscrollBehavior:"none",inset:0,background:"rgba(0,0,0,.5)",display:"flex",alignItems:compact?"flex-end":"center",justifyContent:"center",zIndex:9999,padding:compact?0:20}} onClick={()=>close()}>
+      <DialogSurface onDismiss={()=>close()} aria-label={english?"Calculator":"Kalkulator"} className={`sheet-in ${closing?"closing":""}`} onKeyDown={event=>{
+        if(event.ctrlKey||event.metaKey||event.altKey)return;
+        if(/^[0-9+*/().,-]$/.test(event.key)){event.preventDefault();press(event.key===","?".":event.key);}
+        else if(event.key==="Backspace"){event.preventDefault();press("backspace");}
+        else if(event.key==="Delete"){event.preventDefault();press("C");}
+        else if(event.key==="="||event.key==="Enter"&&event.target===event.currentTarget){event.preventDefault();press("=");}
+      }} style={{background:T.card,borderRadius:compact?"24px 24px 0 0":20,padding:"16px 18px calc(env(safe-area-inset-bottom, 0px) + 18px)",width:"100%",maxWidth:380,maxHeight:"calc(var(--app-height, 100dvh) - 18px)",overflowY:"auto",boxShadow:T.shadowMd}} onClick={e=>e.stopPropagation()}>
+        <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:8}}><h2 style={{fontSize:16,margin:0,color:T.text}}>{english?"Calculator":"Kalkulator"}</h2><button type="button" onClick={()=>close()} title={english?"Close calculator":"Tutup kalkulator"} aria-label={english?"Close calculator":"Tutup kalkulator"} style={{width:44,height:44,display:"grid",placeItems:"center",border:`1px solid ${T.inputBorder}`,borderRadius:8,background:T.card,color:T.text,cursor:"pointer"}}><X size={18} aria-hidden="true"/></button></header>
+        <div data-testid="calculator-expression" style={{textAlign:"right",minHeight:28,fontSize:18,fontWeight:700,color:T.text,padding:"6px 8px",overflowWrap:"anywhere",fontVariantNumeric:"tabular-nums"}}>{disp.replaceAll("*","×").replaceAll("/","÷").replaceAll("-","−")}</div>
+        <output data-testid="calculator-result" aria-live="polite" style={{display:"block",textAlign:"right",minHeight:42,fontSize:22,fontWeight:800,color:T.text,marginBottom:10,padding:"6px 8px",background:T.cardAlt,borderRadius:8,overflowWrap:"anywhere",fontVariantNumeric:"tabular-nums"}}>{result===null?"—":IDR(result)}</output>
+        {(error||engineFailed)&&<p role="alert" style={{fontSize:13,color:T.err,margin:"0 0 10px"}}>{error||(english?"Calculator could not load. Close it and try again.":"Kalkulator belum berhasil dimuat. Tutup dan coba lagi.")}</p>}
+        {!engine&&!engineFailed&&<p role="status" style={{fontSize:12,color:T.sub}}>{english?"Loading calculator...":"Memuat kalkulator..."}</p>}
         <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8}}>
           {keys.map((k,i)=>(
-            <button key={i} disabled={!k.trim()||(k==="."&&!digits)} aria-hidden={!k.trim()?true:undefined} onClick={()=>k.trim()&&press(k.trim())} style={{padding:14,borderRadius:10,border:"none",cursor:k.trim()?"pointer":"default",fontWeight:700,fontSize:16,fontFamily:"inherit",
-              background:k.trim()==="✓"?T.accent:k==="C"||k==="⌫"?T.errBg:T.cardAlt,
-              color:k.trim()==="✓"?"white":k==="C"||k==="⌫"?T.err:T.text,opacity:k.trim()?1:.2}}>{k}</button>
+            <button key={i} type="button" aria-label={keyNames[k]} title={keyNames[k]} disabled={k==="="&&!engine} onClick={()=>press(k)} style={{minHeight:44,padding:"10px 4px",display:"grid",placeItems:"center",borderRadius:8,border:`1px solid ${T.border}`,cursor:"pointer",fontWeight:700,fontSize:18,fontFamily:"inherit",background:k==="="?T.accent:["C","backspace"].includes(k)?T.errBg:T.cardAlt,color:k==="="?filledButtonInk(T.accent):["C","backspace"].includes(k)?T.err:T.text}}>{symbols[k]||k}</button>
           ))}
         </div>
+        <button type="button" disabled={!engine||closing} onClick={applyResult} style={{width:"100%",minHeight:44,marginTop:12,border:0,borderRadius:8,fontWeight:800,fontSize:14,fontFamily:"inherit",cursor:"pointer",background:T.accent,color:filledButtonInk(T.accent),opacity:engine?1:.6}}>{english?"Use result":"Gunakan hasil"}</button>
       </DialogSurface>
     </div>
   );
@@ -2054,7 +2100,7 @@ function KomparasiBulanan({ txs, budgets, T, isMobile }) {
 
 // ─── ONBOARDING COMPONENT ─────────────────────────────────────────────────────
 function Onboarding({ onDone, lang="id", changeLang, resetComplete=false }) {
-  const {fmtN,pN,symbol}=useMoney();
+  const {pN,symbol}=useMoney();
   const isMobile = typeof window !== "undefined" ? window.innerWidth < 900 : false;
   const t = (key) => (TR[lang]?.[key] ?? TR["id"]?.[key] ?? key).replaceAll('{currency}',symbol);
   const [step, setStep] = useState(0);
@@ -2078,17 +2124,17 @@ function Onboarding({ onDone, lang="id", changeLang, resetComplete=false }) {
     }
   };
   const handleDone = () => {
-    const cleanDompet = dompetList.filter(d=>d.nama.trim()).map((d,i)=>({...d,id:i+1,norek:"",saldo:d.saldo||"0"}));
+    const cleanDompet = dompetList.filter(d=>d.nama.trim()).map((d,i)=>({...d,id:i+1,nama:d.nama.trim(),norek:"",saldo:pN(d.saldo)||"0"}));
     const budgets = INIT_BUDGETS.map(b=>{
-      if(b.id===1)return{...b,alokasi:budgetBasic.makan.replace(/\./g,"")||"0"};
-      if(b.id===2)return{...b,alokasi:budgetBasic.transport.replace(/\./g,"")||"0"};
-      if(b.id===3)return{...b,alokasi:budgetBasic.tagihan.replace(/\./g,"")||"0"};
+      if(b.id===1)return{...b,alokasi:pN(budgetBasic.makan)||"0"};
+      if(b.id===2)return{...b,alokasi:pN(budgetBasic.transport)||"0"};
+      if(b.id===3)return{...b,alokasi:pN(budgetBasic.tagihan)||"0"};
       return b;
     });
     onDone({name:nama.trim()||"Pengguna",dompet:cleanDompet.length?cleanDompet:INIT.dompet,budgets});
   };
   const progressPct = (step / 3) * 100;
-  const inputSt = {width:"100%",padding:"12px 14px",borderRadius:12,border:"2px solid #E9D5FF",fontSize:15,fontWeight:700,textAlign:"center",outline:"none",background:"#FDFBFF",color:"#1F2937"};
+  const inputSt = {width:"100%",padding:"12px 14px",borderRadius:12,border:"2px solid #E9D5FF",fontSize:16,fontWeight:700,textAlign:"center",outline:"none",background:"#FDFBFF",color:"#1F2937"};
   return (
     <div style={{minHeight:"var(--app-height, 100dvh)",background:"linear-gradient(135deg,#EDE9FE 0%,#F5F3FF 60%,#FDFBFF 100%)",display:"flex",alignItems:"center",justifyContent:"center",padding:"max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px))",fontFamily:"'Nunito',system-ui,sans-serif"}}>
       <style>{`@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}`}</style>
@@ -2153,18 +2199,18 @@ function Onboarding({ onDone, lang="id", changeLang, resetComplete=false }) {
             <div style={{fontSize:34,textAlign:"center",marginBottom:10}}>💳</div>
             <div style={{fontSize:17,fontWeight:900,color:"#1F2937",marginBottom:4,textAlign:"center"}}>{t("ob_walletQ")}</div>
             <div style={{fontSize:12,color:"#6B7280",textAlign:"center",marginBottom:14}}>{t("ob_walletHint")}</div>
-            <div style={{display:"flex",flexDirection:"column",gap:7,maxHeight:260,overflowY:"auto",marginBottom:10}}>
+            <div data-testid="onboarding-wallets" style={{display:"flex",flexDirection:"column",gap:10,maxHeight:340,overflowY:"auto",marginBottom:10}}>
               {dompetList.map(d=>(
                 <div key={d.id} style={{background:"#F5F3FF",borderRadius:11,padding:"9px 11px",display:"flex",gap:7,alignItems:"center"}}>
-                  <WalletIcon wallet={d} size={32}/>
-                  <div style={{flex:1}}>
-                    <input value={d.nama} onChange={e=>updateDompet(d.id,"nama",e.target.value)} placeholder={lang==="en"?"Account name":"Nama rekening"} style={{width:"100%",border:"1.5px solid #E9D5FF",borderRadius:7,padding:"4px 8px",fontSize:12,fontWeight:700,color:"#1F2937",background:"white",outline:"none",marginBottom:3}}/>
+                  <WalletIcon wallet={d} size={32} style={{color:"#5B21B6"}}/>
+                  <div style={{flex:1,minWidth:0}}>
+                    <input aria-label={`${lang==="en"?"Account name":"Nama rekening"} ${d.id}`} value={d.nama} onChange={e=>updateDompet(d.id,"nama",e.target.value)} placeholder={lang==="en"?"Account name":"Nama rekening"} style={{width:"100%",minWidth:0,minHeight:44,border:"1.5px solid #E9D5FF",borderRadius:7,padding:"8px",fontSize:16,fontWeight:700,color:"#1F2937",background:"white",outline:"none",marginBottom:5}}/>
                     <div style={{display:"flex",gap:5,alignItems:"center"}}>
-                      <span style={{fontSize:10,color:"#94A3B8"}}>{symbol}</span>
-                      <input value={d.saldo} onChange={e=>updateDompet(d.id,"saldo",fmtN(e.target.value))} placeholder={t("initialBalance")} style={{flex:1,border:"1.5px solid #E9D5FF",borderRadius:7,padding:"4px 8px",fontSize:12,color:"#5B21B6",fontWeight:700,background:"white",outline:"none"}}/>
+                      <span style={{fontSize:12,color:"#53657E"}}>{symbol}</span>
+                      <CurIn aria-label={`${t("initialBalance")} ${d.nama||d.id}`} value={d.saldo} onChange={v=>updateDompet(d.id,"saldo",v)} placeholder={t("initialBalance")} style={{flex:1,minWidth:0,minHeight:44,border:"1.5px solid #E9D5FF",borderRadius:7,padding:"8px",fontSize:16,color:"#5B21B6",fontWeight:700,background:"white"}}/>
                     </div>
                   </div>
-                  {dompetList.length>1&&<button onClick={()=>removeDompet(d.id)} style={{background:"#FEE2E2",border:"none",borderRadius:7,padding:"5px 8px",cursor:"pointer",color:"#DC2626",fontSize:13}}>X</button>}
+                  {dompetList.length>1&&<button type="button" aria-label={`${lang==="en"?"Remove account":"Hapus rekening"} ${d.nama||d.id}`} onClick={()=>removeDompet(d.id)} style={{background:"#FEE2E2",border:"none",borderRadius:7,padding:8,minWidth:44,minHeight:44,flexShrink:0,display:"grid",placeItems:"center",cursor:"pointer",color:"#DC2626"}}><X size={16} aria-hidden="true"/></button>}
                 </div>
               ))}
             </div>
@@ -2183,8 +2229,8 @@ function Onboarding({ onDone, lang="id", changeLang, resetComplete=false }) {
                 <div key={key} style={{background:"#F5F3FF",borderRadius:11,padding:"9px 13px"}}>
                   <div style={{fontSize:11,fontWeight:700,color:"#5B21B6",marginBottom:5}}>{label}</div>
                   <div style={{display:"flex",alignItems:"center",gap:5}}>
-                    <span style={{fontSize:11,color:"#94A3B8",fontWeight:600}}>{symbol}</span>
-                    <input value={budgetBasic[key]} onChange={e=>setBudgetBasic(p=>({...p,[key]:fmtN(e.target.value)}))} placeholder={ph} style={{flex:1,border:"1.5px solid #E9D5FF",borderRadius:7,padding:"6px 9px",fontSize:12,fontWeight:700,color:"#5B21B6",background:"white",outline:"none"}}/>
+                    <span style={{fontSize:12,color:"#53657E",fontWeight:600}}>{symbol}</span>
+                    <CurIn aria-label={`${lang==="en"?"Budget":"Budget"} ${label}`} value={budgetBasic[key]} onChange={v=>setBudgetBasic(p=>({...p,[key]:v}))} placeholder={ph} style={{flex:1,minWidth:0,minHeight:44,border:"1.5px solid #E9D5FF",borderRadius:7,padding:"8px 9px",fontSize:16,fontWeight:700,color:"#5B21B6",background:"white"}}/>
                   </div>
                 </div>
               ))}
@@ -2198,7 +2244,7 @@ function Onboarding({ onDone, lang="id", changeLang, resetComplete=false }) {
             </div>
           </div>}
         </div>
-        {step>0&&<div style={{textAlign:"center",marginTop:10,fontSize:10,color:"#94A3B8"}}>{t("ob_local")}</div>}
+        {step>0&&<div style={{textAlign:"center",marginTop:10,fontSize:12,lineHeight:1.5,color:"#53657E"}}>{t("ob_local")}</div>}
       </div>
     </div>
   );
@@ -3120,7 +3166,7 @@ export default function App(){
       }else if(recovery==="cloud"){
         applyLoadedUserData(user,cloudData);
       }else{
-        setS(mergeUserData(INIT));
+        setS(mergeUserData({...INIT,currency:normalizeCurrency(cloudData.data?.currency)}));
         setOnboarded(false);
         setAccountResetCompleted(recovery==="new"&&cloudData.confirmedResetVersion===cloudData.version);
         if(recovery==="backup") setAccountRecovery(cloudData);
@@ -4169,6 +4215,12 @@ export default function App(){
   };
 
   const reportRange=useMemo(()=>getReportPeriodRange(reportPeriod,reportAnchor),[reportPeriod,reportAnchor]);
+  const openIncomeTransactions=()=>{
+    setTxSearch("");
+    setTxFilt({dompet:"",tipe:"pemasukan",sub:"",startDate:reportRange.start,endDate:reportRange.end,budgetStatus:""});
+    setTxPage(1);
+    setPage("trans");
+  };
   const reportDays=Math.max(1,Math.round((new Date(`${reportRange.end}T00:00:00`)-new Date(`${reportRange.start}T00:00:00`))/86400000)+1);
   const reportPeriodLabel=useMemo(()=>formatReportPeriod(reportPeriod,reportAnchor,lang==="en"?"en-US":"id-ID"),[reportPeriod,reportAnchor,lang]);
   const reportTransactions=useMemo(()=>filterTransactionsByPeriod(s.txs,reportPeriod,reportAnchor),[s.txs,reportPeriod,reportAnchor]);
@@ -7242,7 +7294,8 @@ Saldo amplop bertambah.`}]);
     const result=reconcileWalletBalance(s,options);
     if(result.error){showToast(result.error);return;}
     if(!result.transaction){showToast("Saldo sudah cocok");closeModal();return;}
-    setS(p=>reconcileWalletBalance(p,options).state||p);
+    setS(result.state);
+    scheduleUndo(s,result.state,"Koreksi saldo");
     showToast("Koreksi saldo tersimpan, bukan pemasukan atau pengeluaran.");closeModal();
   };
 
@@ -8336,7 +8389,7 @@ button,.bottom-nav-item,.nav-item,.quick-action-item,.icon-action{-webkit-user-s
                 <div><Field label={<>{txForm.tipe==="transfer"?t("fromWallet"):t("dompet")}</>} labelStyle={LS}><select value={txForm.dompetId} onChange={e=>setTxForm(f=>({...f,dompetId:e.target.value}))} style={IS}>{s.dompet.map(d=><option key={d.id} value={d.id}>{uiIcon(d.icon)} {d.nama}</option>)}</select></Field></div>
                 {txForm.tipe==="pengeluaran"&&<div><Field label={<>{t("category")}</>} labelStyle={LS}><select aria-label="Kategori transaksi" value={txForm.katId} onChange={e=>{const selected=txFormBudgets.find(b=>sameId(b.id,e.target.value));setTxForm(f=>({...f,katId:selected?.id??"",customKat:"",subKat:"",budgetExcluded:!selected}));}} style={IS}><option value="">Di luar budget</option>{txFormBudgets.map(b=><option key={b.id} value={b.id}>{uiIcon(b.icon)} {b.kat}</option>)}</select></Field></div>}
                 {txForm.tipe==="transfer"&&<div><Field label={<>{t("toWallet")}</>} labelStyle={LS}><select value={txForm.dompetTo} onChange={e=>setTxForm(f=>({...f,dompetTo:e.target.value}))} style={IS}>{s.dompet.map(d=><option key={d.id} value={d.id}>{uiIcon(d.icon)} {d.nama}</option>)}</select></Field></div>}
-                {txForm.tipe==="pemasukan"&&<div><Field label={<>Kategori</>} labelStyle={LS}><select value={txForm.katId} onChange={e=>setTxForm(f=>({...f,katId:e.target.value,customKat:""}))} style={IS}><option value="">Otomatis dari keterangan</option>{KAT_IN.map(k=><option key={k}>{k}</option>)}</select></Field><div style={{fontSize:10,color:T.muted,marginTop:5,lineHeight:1.45}}>{!txForm.katId&&txForm.ket.trim()?<>Terdeteksi: <strong style={{color:T.accent}}>{inferIncomeCategory(txForm.ket)||"Lainnya"}</strong></>:"Contoh: gaji kantor, fee proyek, bonus, jualan, dividen, atau transfer masuk."}</div></div>}
+                {txForm.tipe==="pemasukan"&&<div><Field label={lang==="en"?"Income category":"Kategori pemasukan"} labelStyle={LS}><select id="income-category" value={txForm.katId} onChange={e=>setTxForm(f=>({...f,katId:e.target.value,customKat:""}))} style={IS}><option value="">{lang==="en"?"Automatic from description":"Otomatis dari keterangan"}</option>{KAT_IN.map(k=><option key={k}>{k}</option>)}</select></Field><div style={{fontSize:12,color:T.sub,marginTop:5,lineHeight:1.5}}>{!txForm.katId&&txForm.ket.trim()?<>{lang==="en"?"Detected":"Terdeteksi"}: <strong style={{color:T.accent}}>{inferIncomeCategory(txForm.ket)||"Lainnya"}</strong></>:lang==="en"?"This category will appear in your income report.":"Kategori ini akan tampil pada laporan sumber pemasukan."}</div></div>}
                 {txForm.tipe==="investasi"&&<div><label htmlFor="investment-budget" style={LS}>Kategori budget investasi</label><select id="investment-budget" value={txForm.katId} onChange={e=>setTxForm(f=>({...f,katId:e.target.value,subKat:""}))} style={IS}><option value="">Di luar budget</option>{txFormBudgets.map(b=><option key={b.id} value={b.id}>{b.kat}</option>)}</select></div>}
                 {txForm.tipe==="tabungan"&&<div><Field label={<>Goal</>} labelStyle={LS}><select value={txForm.goalId} onChange={e=>setTxForm(f=>({...f,goalId:e.target.value}))} style={IS}><option value="">-- Pilih Goal --</option>{s.goals.filter(g=>!g.selesai).map(g=><option key={g.id} value={g.id}>{uiIcon(g.icon)} {g.nama}</option>)}</select></Field></div>}
               </div>
@@ -8459,18 +8512,19 @@ button,.bottom-nav-item,.nav-item,.quick-action-item,.icon-action{-webkit-user-s
             {modal.type==="reconcileWallet"&&(()=>{
               const wallet=findWallet(s.dompet,modal.walletId);
               const actual=N(modal.actual),current=walletBalanceAtDate(wallet,s.txs,modal.date??today()),diff=actual-current;
-              return <>
-                <div style={{fontSize:17,fontWeight:900,color:T.text,marginBottom:4}}>Cocokkan saldo {wallet?.nama}</div>
-                <div style={{fontSize:12,color:T.muted,lineHeight:1.55,marginBottom:16}}>Masukkan saldo yang terlihat di rekening atau e-wallet. Selisih dicatat sebagai koreksi saldo dan tidak dianggap pemasukan atau pengeluaran.</div>
+              return <section data-testid="wallet-reconciliation">
+                <h2 style={{fontSize:17,fontWeight:900,color:T.text,margin:"0 0 4px",overflowWrap:"anywhere"}}>{lang==="en"?"Reconcile balance":"Cocokkan saldo"} {wallet?.nama}</h2>
+                <p style={{fontSize:13,color:T.sub,lineHeight:1.55,margin:"0 0 16px"}}>{lang==="en"?"Enter the actual balance from your bank, e-wallet or cash. The difference is recorded as a balance correction, not income or spending. Existing transactions stay unchanged.":"Masukkan saldo rekening, e-wallet, atau uang tunai yang sebenarnya. Selisih dicatat sebagai koreksi saldo, bukan pemasukan atau pengeluaran. Riwayat transaksi tetap tersimpan."}</p>
                 <label htmlFor="balance-reference-date" style={LS}>Tanggal saldo acuan (akhir hari)</label>
                 <input id="balance-reference-date" type="date" max={today()} value={modal.date??today()} onChange={e=>setModal(m=>({...m,date:e.target.value}))} style={{...IS,marginBottom:14}}/>
-                <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:9,marginBottom:14}}>
-                  <div style={{padding:"11px 12px",borderRadius:11,background:T.cardAlt,border:`1px solid ${T.border}`}}><div style={{fontSize:9,color:T.muted,fontWeight:900,textTransform:"uppercase",marginBottom:4}}>Saldo aplikasi</div><div style={{fontSize:15,fontWeight:900,color:T.text}}>{IDRs(current)}</div></div>
-                  <div style={{padding:"11px 12px",borderRadius:11,background:diff===0?T.okBg:T.warnBg,border:`1px solid ${diff===0?T.okBorder:T.warnBorder}`}}><div style={{fontSize:9,color:T.muted,fontWeight:900,textTransform:"uppercase",marginBottom:4}}>Selisih</div><div style={{fontSize:15,fontWeight:900,color:diff===0?T.ok:T.warn}}>{diff>0?"+":""}{IDRs(diff)}</div></div>
+                <div style={{display:"flex",flexWrap:"wrap",gap:9,marginBottom:14}}>
+                  <div style={{flex:"1 1 180px",minWidth:0,padding:"11px 12px",borderRadius:8,background:T.cardAlt,border:`1px solid ${T.border}`}}><div style={{fontSize:11,color:T.sub,fontWeight:700,marginBottom:4}}>{lang==="en"?"Recorded balance at reference date":"Saldo aplikasi pada tanggal acuan"}</div><div data-testid="reconciliation-current" style={{fontSize:15,fontWeight:800,color:T.text,overflowWrap:"anywhere"}}>{IDR(current)}</div></div>
+                  <div style={{flex:"1 1 180px",minWidth:0,padding:"11px 12px",borderRadius:8,background:diff===0?T.okBg:T.warnBg,border:`1px solid ${diff===0?T.okBorder:T.warnBorder}`}}><div style={{fontSize:11,color:T.sub,fontWeight:700,marginBottom:4}}>{lang==="en"?"Correction":"Selisih"}</div><div data-testid="reconciliation-difference" style={{fontSize:15,fontWeight:800,color:diff===0?T.ok:T.warn,overflowWrap:"anywhere"}}>{diff>0?"+":""}{IDR(diff)}</div></div>
                 </div>
                 <Field label={<>Saldo sebenarnya pada tanggal acuan</>} labelStyle={LS}><CurIn value={modal.actual} onChange={v=>setModal(m=>({...m,actual:v}))} placeholder="0" style={{...IS,marginBottom:14}}/></Field>
-                <Btn onClick={reconcileWallet} ch={diff===0?"Saldo sudah cocok":"Simpan koreksi saldo"} c={diff===0?T.ok:T.accent} style={{width:"100%",padding:"12px"}}/>
-              </>;
+                <Btn onClick={reconcileWallet} ch={diff===0?"Saldo sudah cocok":"Simpan koreksi saldo"} c={diff===0?T.ok:T.accent} style={{width:"100%",padding:"12px",minHeight:44}}/>
+                <button type="button" onClick={()=>closeModal()} style={{width:"100%",minHeight:44,marginTop:8,border:`1px solid ${T.inputBorder}`,borderRadius:8,background:T.card,color:T.sub,fontWeight:700,fontFamily:"inherit",cursor:"pointer"}}>{lang==="en"?"Cancel":"Batal"}</button>
+              </section>;
             })()}
 
             {modal.type==="payBill"&&(()=>{
@@ -9121,7 +9175,7 @@ button,.bottom-nav-item,.nav-item,.quick-action-item,.icon-action{-webkit-user-s
                   </div>
                   <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:7}}>
                     <button onClick={()=>setModal({type:"walletHistory",walletId:d.id})} style={{padding:"9px 10px",borderRadius:9,border:`1px solid ${T.border}`,background:T.cardAlt,color:T.accent,fontSize:11,fontWeight:800,cursor:"pointer",fontFamily:"inherit"}}>Riwayat saldo</button>
-                    <button onClick={()=>setModal({type:"reconcileWallet",walletId:d.id,actual:storeMoney(N(d.saldo))})} style={{padding:"9px 10px",borderRadius:9,border:`1px solid ${T.accent}55`,background:T.accentBg,color:T.accent,fontSize:11,fontWeight:800,cursor:"pointer",fontFamily:"inherit"}}>Cocokkan saldo</button>
+                    <button onClick={()=>setModal({type:"reconcileWallet",walletId:d.id,title:`${lang==="en"?"Reconcile balance":"Cocokkan saldo"}: ${d.nama}`,actual:storeMoney(N(d.saldo))})} style={{padding:"9px 10px",minHeight:44,borderRadius:9,border:`1px solid ${T.accent}55`,background:T.accentBg,color:T.accent,fontSize:11,fontWeight:800,cursor:"pointer",fontFamily:"inherit"}}>Cocokkan saldo</button>
                   </div>
                 </div>
               ))}
@@ -10161,8 +10215,9 @@ button,.bottom-nav-item,.nav-item,.quick-action-item,.icon-action{-webkit-user-s
             <Card ch={<>
               <Sec
                 t={lang==="en"?"Income Sources":"Sumber Pemasukan"}
-                sub={lang==="en"?"Automatically grouped from your income transactions":"Otomatis dikelompokkan dari transaksi pemasukan"}
+                sub={lang==="en"?"Grouped by the category of each income transaction":"Dikelompokkan berdasarkan kategori pada setiap transaksi pemasukan"}
               />
+              <button type="button" data-testid="manage-income-categories" onClick={openIncomeTransactions} style={{display:"inline-flex",alignItems:"center",gap:7,minHeight:44,padding:"8px 12px",marginBottom:14,maxWidth:"100%",border:`1px solid ${T.inputBorder}`,borderRadius:8,background:T.card,color:T.accent,fontSize:13,fontWeight:700,fontFamily:"inherit",textAlign:"left",cursor:"pointer"}}><ArrowUpRight size={17} aria-hidden="true"/>{lang==="en"?"Manage income categories":"Atur kategori pemasukan"}</button>
               {reportIncomeCategoryData.length?(
                 <div style={{display:"grid",gridTemplateColumns:isReportCompact?"1fr":"minmax(280px,.8fr) minmax(360px,1.2fr)",gap:isReportCompact?12:24,alignItems:"center"}}>
                   <div style={{position:"relative",minWidth:0}}>
@@ -10184,13 +10239,13 @@ button,.bottom-nav-item,.nav-item,.quick-action-item,.icon-action{-webkit-user-s
                       <div style={{fontSize:isReportCompact?14:16,fontWeight:950,color:T.ok,whiteSpace:"nowrap"}}><AnimatedAmount value={reportTotals.income} compact/></div>
                     </div>
                   </div>
-                  <div style={{display:"grid",gap:8,maxHeight:isReportCompact?360:250,overflowY:"auto",paddingRight:3}}>
+                  <div data-testid="income-category-breakdown" tabIndex={0} role="region" aria-label={lang==="en"?"Income categories":"Kategori sumber pemasukan"} style={{display:"grid",gap:8,maxHeight:isReportCompact?360:250,overflowY:"auto",paddingRight:3}}>
                     {reportIncomeCategoryData.map((item,i)=>(
                       <div key={`${item.name}-${i}`} style={{background:T.cardAlt,border:`1px solid ${T.borderLight}`,borderRadius:12,padding:"10px 12px",minWidth:0}}>
                         <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto",gap:10,alignItems:"center",marginBottom:7}}>
                           <div style={{display:"flex",alignItems:"center",gap:8,minWidth:0}}>
                             <span aria-hidden="true" style={{width:10,height:10,borderRadius:3,background:PIE_C[i%PIE_C.length],flexShrink:0}}/>
-                            <span style={{fontSize:12,fontWeight:800,color:T.text,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}} title={item.name}>{item.name}</span>
+                            <span style={{fontSize:12,fontWeight:800,color:T.text,overflowWrap:"anywhere"}}>{item.name}</span>
                           </div>
                           <div style={{textAlign:"right",whiteSpace:"nowrap"}}>
                             <div style={{fontSize:12,fontWeight:900,color:T.ok}}><AnimatedAmount value={item.value} compact/></div>
@@ -10211,7 +10266,7 @@ button,.bottom-nav-item,.nav-item,.quick-action-item,.icon-action{-webkit-user-s
                   title={lang==="en"?"No income in this period":"Belum ada pemasukan pada periode ini"}
                   desc={lang==="en"?"This chart fills itself from income transactions and their descriptions. Check that the report period matches your transactions.":"Diagram ini terisi otomatis dari transaksi dan keterangannya. Pastikan periode laporan sudah sesuai dengan tanggal pemasukan."}
                   secondaryLabel={lang==="en"?"Open transactions":"Buka transaksi"}
-                  onSecondary={()=>setPage("trans")}
+                  onSecondary={openIncomeTransactions}
                   style={{padding:"28px 16px"}}
                 />
               )}
@@ -10326,7 +10381,7 @@ button,.bottom-nav-item,.nav-item,.quick-action-item,.icon-action{-webkit-user-s
             {/* Riwayat Saldo Per Bulan */}
             <Card ch={<>
               <Sec t={t("histBalance")} sub={lang==="en"?"Balance estimated from transactions":"Saldo tiap dompet diestimasi berdasarkan transaksi historis"}/>
-              <div style={{overflowX:"auto",border:`1px solid ${T.border}`,borderRadius:12,background:T.cardAlt}}>
+              <div tabIndex={0} role="region" aria-label={lang==="en"?"Monthly wallet balance history":"Riwayat saldo dompet per bulan"} style={{overflowX:"auto",border:`1px solid ${T.border}`,borderRadius:12,background:T.cardAlt}}>
                 <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,minWidth:isMobile?320:400}}>
                   <thead>
                     <tr style={{background:T.cardAlt}}>

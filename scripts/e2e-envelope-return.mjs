@@ -4,7 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 import { isCashflowExpense } from '../src/cashflowClassification.js';
 import { moneyNumber, sameId } from '../src/financeLedger.js';
-import { formatMoney, formatMoneyInput } from '../src/moneyFormat.js';
+import { formatMoney, formatMoneyEditing } from '../src/moneyFormat.js';
 import { roundMoney, storeMoney } from '../src/moneyValue.js';
 
 if (!process.env.E2E_EMAIL || !process.env.E2E_PASSWORD) throw new Error('QA credentials required: E2E_EMAIL and E2E_PASSWORD');
@@ -148,7 +148,7 @@ try {
       if (!await form.isVisible()) await card.getByRole('button', { name:'Kembalikan ke dompet', exact:true }).click();
       await form.getByLabel('Dompet tujuan', { exact:true }).selectOption(walletId);
       await fillAmount(amount);
-      assert.equal(await form.getByLabel('Jumlah pengembalian', { exact:true }).inputValue(), formatMoneyInput(amount, code));
+      assert.equal(await form.getByLabel('Jumlah pengembalian', { exact:true }).inputValue(), formatMoneyEditing(amount, code));
       await form.getByRole('button', { name:'Kembalikan dana', exact:true }).click();
       await form.waitFor({ state:'hidden' });
       const after = await eventually(async () => {
