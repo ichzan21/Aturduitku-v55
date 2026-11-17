@@ -12,7 +12,7 @@ import {
 import { reportClientError } from "./monitoring.js";
 import { applyTransactionToWallets, confirmInternalTransferPair, displayNumber, findWallet, hasWallet, internalTransferPairsForReview, pairImportedInternalTransfers, reconcileImportedStatement, replaceTransactionInWallets, sameId, transactionValidationError, uniqueNewTransactions, unlinkInternalTransferPair, walletDeltasForTransaction } from "./financeLedger.js";
 import { retryCloudSave } from "./cloudSaveRetry.js";
-import { accountPollingDelay, accountSnapshotKey, isDatabaseQuotaError } from "./serviceAvailability.js";
+import { accountFailureRecovery, accountPollingDelay, accountSnapshotKey, isDatabaseQuotaError } from "./serviceAvailability.js";
 import { reconcileWalletBalance, walletBalanceAtDate } from "./walletReconciliation.js";
 import PublicLanding from "./PublicLanding.jsx";
 import ServiceRecoveryNotice from "./ServiceRecoveryNotice.jsx";
@@ -3188,7 +3188,8 @@ export default function App(){
     if(activeAccountUidRef.current!==user.uid) return;
     setCloudReady(false);
     setAccountLoadError(true);
-    setAccountServiceFailure({message:error.message,quota:isDatabaseQuotaError(error),retryAt:isDatabaseQuotaError(error)?Date.now()+(error.retryAfterSeconds||60)*1000:0});
+    const recovery=accountFailureRecovery(error);
+    setAccountServiceFailure({message:error.message,...recovery,retryAt:recovery.retryAfterSeconds?Date.now()+recovery.retryAfterSeconds*1000:0});
     setAccessProfile(error.profile||{
       uid:user.uid,email:user.email||"",displayName:user.displayName||"",
       photoURL:user.photoURL||"",role:"user",approvalStatus:"verification_unavailable",backendReady:false,
@@ -3204,7 +3205,7 @@ export default function App(){
     if(!options.background) setAccessLoading(true);
     setCloudReady(false);
     try{
-      const profile=await loadAccountBootstrap(user,isCurrent,accountServiceFailure?.quota===true);
+      const profile=await loadAccountBootstrap(user,isCurrent,accountServiceFailure?.retryable===true);
       if(!isCurrent()) return false;
       if(options.background&&profile?.approvalStatus==="approved") setPage("home");
       return Boolean(profile);
@@ -3215,12 +3216,13 @@ export default function App(){
   recoveryRetryRef.current=()=>retryAccountLoad({background:true});
 
   useEffect(()=>{
-    if(!fireUser?.uid||!accountServiceFailure?.quota) return undefined;
+    if(!fireUser?.uid||!accountServiceFailure?.retryable) return undefined;
     return startScheduledAccountRecovery({
       check:()=>recoveryRetryRef.current?.(),
       notBefore:()=>quotaRetryAtRef.current,
+      ...(accountServiceFailure.quota?{}:{deadline:0}),
     });
-  },[fireUser?.uid,accountServiceFailure?.quota]);
+  },[fireUser?.uid,accountServiceFailure?.retryable,accountServiceFailure?.quota]);
 
   const selectRecoveryBackup=(file)=>{
     if(!file||recoveryBusy) return;
@@ -7792,6 +7794,7 @@ Saldo amplop bertambah.`}]);
               ?accountServiceFailure?.quota?"Kuota database harian sedang habis. Ini gangguan layanan, bukan penolakan akun atau hilangnya akses admin. Data tidak dihapus. Akses akan tersedia setelah kuota pulih atau kapasitas database ditingkatkan.":"Server belum dapat memeriksa akun. Data lokal tidak dihapus dan akun tidak otomatis ditolak. Coba cek status lagi sebentar nanti."
               :"Akun berhasil dibuat. Sekarang admin akan cek pembayaran dan mengaktifkan akses penuh setelah semuanya sesuai."}
         </div>}
+        {accountServiceFailure?.retryable&&!accountServiceFailure.quota&&<p role="status" style={{color:"#DDD6FE",fontSize:13,lineHeight:1.6,margin:"0 0 16px"}}>Pemeriksaan akan dicoba lagi otomatis saat koneksi tersedia. Tetap di halaman ini; tidak perlu daftar ulang atau menghapus data browser.</p>}
         {accessProfile?.approvalStatus!=="rejected"&&accessProfile?.approvalStatus!=="verification_unavailable"&&<div style={{display:"grid",gridTemplateColumns:"1fr",gap:8,marginBottom:14}}>
           {["Akun berhasil dibuat","Admin cek kecocokan pembayaran","Akses penuh dibuka setelah valid"].map((item,i)=><div key={item} style={{display:"flex",alignItems:"center",gap:10,background:"rgba(255,255,255,.05)",border:"1px solid rgba(255,255,255,.08)",borderRadius:12,padding:"10px 12px",color:i===2?"#C4B5FD":"white",fontSize:12,fontWeight:700}}><span style={{width:22,height:22,borderRadius:999,display:"inline-flex",alignItems:"center",justifyContent:"center",background:i===0?"rgba(134,239,172,.18)":i===1?"rgba(250,204,21,.18)":"rgba(196,181,253,.18)",color:i===0?"#86EFAC":i===1?"#FDE68A":"#C4B5FD",fontSize:11}}>{i+1}</span>{item}</div>)}
         </div>}
@@ -7826,6 +7829,7 @@ Saldo amplop bertambah.`}]);
         <h1 id="account-load-heading" style={{fontSize:24,lineHeight:1.3,margin:"0 0 12px",letterSpacing:0}}>{accountLoadError?"Data akun belum berhasil dimuat":"Data akun belum siap"}</h1>
         {accountServiceFailure?.quota&&<div style={{marginBottom:20}}><ServiceRecoveryNotice autoRecovery tone={dark?"dark":"light"}/></div>}
         <p role="status" style={{fontSize:16,lineHeight:1.6,margin:"0 0 16px"}}>{accountServiceFailure?.quota?"Kuota database harian sedang habis. Data tidak dihapus. Setup awal dan penyimpanan ditunda sampai layanan pulih.":"Setup awal dan penyimpanan ditunda sampai data akun selesai diperiksa. Periksa koneksi, lalu coba muat kembali."}</p>
+        {accountServiceFailure?.retryable&&!accountServiceFailure.quota&&<p role="status" style={{fontSize:14,lineHeight:1.6,margin:"0 0 16px"}}>Pemeriksaan akan dicoba lagi otomatis saat koneksi tersedia. Tetap di halaman ini; tidak perlu daftar ulang atau menghapus data browser.</p>}
         <p style={{fontSize:14,lineHeight:1.5,overflowWrap:"anywhere",margin:"0 0 24px"}}>Akun: {fireUser.email}</p>
         <div style={{display:"flex",flexWrap:"wrap",gap:12}}>
           <button onClick={retryAccountLoad} disabled={accessLoading||Date.now()<(accountServiceFailure?.retryAt||0)} style={{minHeight:46,padding:"12px 16px",borderRadius:8,border:0,background:LIGHT.accent,color:"white",fontFamily:"inherit",fontSize:14,fontWeight:700,cursor:"pointer"}}>Coba muat data lagi</button>

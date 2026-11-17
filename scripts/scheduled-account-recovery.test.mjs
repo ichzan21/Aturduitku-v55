@@ -1,6 +1,22 @@
 import assert from 'node:assert/strict';
 import { startScheduledAccountRecovery } from '../src/scheduledAccountRecovery.js';
 import { accountDataMatches } from '../src/accountBootstrap.js';
+import { accountFailureRecovery } from '../src/serviceAvailability.js';
+
+for(const error of [{code:'API_NETWORK_ERROR'},{code:'API_TIMEOUT'},{code:'auth/network-request-failed'},{status:500},{status:503},{status:520}]) {
+  assert.deepEqual(accountFailureRecovery(error),{quota:false,retryable:true,retryAfterSeconds:0});
+  assert.equal(accountFailureRecovery({code:'ACCOUNT_DATA_UNAVAILABLE',cause:error}).retryable,true,'Preserve retry eligibility through cloud-data wrappers');
+}
+for(const error of [{status:401},{status:403},{code:'ACCOUNT_SESSION_CHANGED'},{code:'auth/user-disabled'},
+  {code:'ACCOUNT_DATA_UNAVAILABLE'},{code:'auth/invalid-user-token'},new Error('corrupt local cache'),{cause:{status:403},status:503}]) {
+  assert.equal(accountFailureRecovery(error).retryable,false,'Do not retry account, authorization, or validation failures');
+}
+assert.deepEqual(accountFailureRecovery({status:429}),{quota:false,retryable:true,retryAfterSeconds:60});
+assert.deepEqual(accountFailureRecovery({status:503,retryAfterSeconds:90}),{quota:false,retryable:true,retryAfterSeconds:90});
+assert.deepEqual(accountFailureRecovery({cause:{code:'DATABASE_QUOTA_EXCEEDED',retryAfterSeconds:120}}),{quota:true,retryable:true,retryAfterSeconds:120});
+assert.equal(accountFailureRecovery({status:503,retryAfterSeconds:Infinity}).retryAfterSeconds,0);
+const circular={status:503}; circular.cause=circular;
+assert.equal(accountFailureRecovery(circular).retryable,true,'Guard malformed cyclic error causes');
 
 function harness(check,options={}) {
   let time=0,visible=true,online=true,wake;
@@ -23,6 +39,13 @@ assert.equal(calls,0,'Do not check before the fixed deadline plus jitter');
 await success.advance(1);
 assert.equal(calls,1);
 assert.equal(success.timers.size,0,'Stop immediately after verified recovery');
+
+calls=0;
+const transient=harness(async()=>{calls++;return true;},{deadline:0});
+await transient.advance(4999);
+assert.equal(calls,0,'Transient recovery should still stagger requests');
+await transient.advance(1);
+assert.equal(calls,1,'Transient recovery must not wait for a historical maintenance deadline');
 
 calls=0;
 const failure=harness(async()=>{calls++;if(calls<3)throw new Error('quota');return true;});
