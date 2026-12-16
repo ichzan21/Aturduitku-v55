@@ -25,7 +25,8 @@ import { uiIcon } from "./uiIcon.js";
 import { debtReminderKey, isOutstandingDebt, remainingDebtAmount, visibleAlerts } from "./financialNotifications.js";
 import { isDebtPayment, reverseDebtPayment } from "./debtPayments.js";
 import { getBudgetAllocation } from "./budgetAllocation.js";
-import { budgetsForPeriod, budgetsForRange, normalizeBudgetPeriods, updateBudgetPeriods } from "./budgetPeriods.js";
+import { budgetPeriodKey, budgetsForDate, budgetsForRange, normalizeBudgetPeriods, updateBudgetPeriods } from "./budgetPeriods.js";
+import { budgetDay, cycleForDate, cycleRange } from "./budgetCycle.js";
 import { recordInvestment } from "./investmentTransaction.js";
 import { getBillPayment } from "./billPayment.js";
 import { AppIcon, WalletIcon } from "./AppIcon.jsx";
@@ -44,7 +45,7 @@ import { EMAIL_VERIFICATION_COOLDOWN_MS, EMAIL_VERIFICATION_RATE_LIMIT_COOLDOWN_
 import { accountDataMatches, accountRecoveryMode, fetchAccountBootstrap, isCompleteCloudSnapshot, parseAccountRecoveryBackup, readOwnedLocalAccount, resolveAccountOnboarded } from "./accountBootstrap.js";
 import { getDailyBudgetBreakdown } from "./dailyBudget.js";
 import { isCashflowExpense, isGoalFundUsage, sumGoalFundUsage } from "./cashflowClassification.js";
-import { CURRENCIES, createMoneyTools, currencyInfo, explicitCurrency, normalizeCurrency, parseMoneyInput } from "./moneyFormat.js";
+import { CURRENCIES, createMoneyTools, currencyInfo, explicitCurrency, normalizeCurrency, parseMoneyInput, rupiahEdit } from "./moneyFormat.js";
 import { CurrencyContext, useMoney } from "./CurrencyContext.jsx";
 import { roundMoney, storeMoney } from "./moneyValue.js";
 import { buildGoalHistoryTimeline } from "./goalHistory.js";
@@ -102,6 +103,16 @@ const DARK = {
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 const N    = displayNumber;
+function expenseBreakdown(data,transactions,lang){
+  const grouped=new Map();
+  for(const tx of transactions){
+    if(!isCashflowExpense(tx))continue;
+    const budget=budgetsForDate(data,tx.tgl).find(item=>sameId(item.id,tx.katId));
+    const name=String(tx.customKat||"").trim()||budget?.kat||(lang==="en"?"Other":"Lainnya");
+    grouped.set(name,(grouped.get(name)||0)+N(tx.jml));
+  }
+  return [...grouped.entries()].map(([name,value])=>({name,value})).sort((a,b)=>b.value-a.value);
+}
 const transactionDisplayName=tx=>String(tx?.displayName||tx?.ket||tx?.tipe||"Transaksi");
 const clearUnusedTransferFields=tx=>tx?.tipe==="transfer"?tx:{...tx,dompetTo:"",biaya:""};
 const AnimatedNumber=React.memo(function AnimatedNumber({value,format=Math.round,duration=720,className,style}){
@@ -1047,13 +1058,23 @@ const CalcButton=({onClick})=>{
   const T=useT(),label=T.lang==="en"?"Calculator":"Kalkulator";
   return <button type="button" onClick={onClick} title={label} aria-label={label} style={{position:"absolute",right:0,top:"50%",transform:"translateY(-50%)",width:44,height:44,display:"inline-flex",alignItems:"center",justifyContent:"center",background:"none",border:"none",borderRadius:8,cursor:"pointer",color:T.accent}}><CalculatorIcon size={18} aria-hidden="true"/></button>;
 };
-const CurIn=({value,onChange,placeholder="0",style={},...inputProps})=>{
+const CurIn=({value,onChange,placeholder="0",style={},allowEmpty=false,...inputProps})=>{
   const T=useT();
   const {editN,pN,code,digits}=useMoney();
+  const displayed=editN(value);
+  const handleInput=e=>{
+    const field=e.currentTarget;
+    if(code!=="IDR") return onChange(parseMoneyInput(field.value,code));
+    const {raw,position}=rupiahEdit(displayed,field.value,field.selectionStart,e.nativeEvent.inputType);
+    onChange(raw);
+    queueMicrotask(()=>{
+      if(document.activeElement===field) field.setSelectionRange(position,position);
+    });
+  };
   return(
-    <input {...inputProps} value={editN(value)} onChange={e=>onChange(parseMoneyInput(e.target.value,code))}
+    <input {...inputProps} value={displayed} onChange={handleInput}
       onFocus={()=>{if(!value||pN(String(value))==="0")onChange("");}}
-      onBlur={()=>{if(!value||value===""){onChange("0");}}}
+      onBlur={()=>{if(!allowEmpty&&!value)onChange("0");}}
       placeholder={placeholder} inputMode={digits?"decimal":"numeric"}
       style={{width:"100%",padding:"9px 12px",border:`1.5px solid ${T.inputBorder}`,borderRadius:9,fontSize:13,outline:"none",background:T.input,color:T.text,fontFamily:"inherit",...style}}
     />
@@ -3837,11 +3858,9 @@ export default function App(){
         if(diff>=0&&diff<=3) alerts.push({key:debtReminderKey(u),type:"warn",title:`⏰ ${lang==="en"?"Due: ":"Jatuh Tempo: "}${u.nama}`,body:`${u.tipe==="utang"?(lang==="en"?"Debt":"Hutang"):(lang==="en"?"Receivable":"Piutang")} ${IDR(remainingDebtAmount(u))} ${lang==="en"?"due":"jatuh tempo"} ${diff===0?(lang==="en"?"TODAY":"HARI INI"):(lang==="en"?"in "+diff+(diff===1?" day":" days"):"dalam "+diff+" hari")} (${u.tempo})`});
       });
       // 2. Budget hampir habis (>85%)
-      const spendKatLocal={};
-      txBulan.filter(isCashflowExpense).forEach(t=>{spendKatLocal[t.katId]=(spendKatLocal[t.katId]||0)+N(t.jml);});
       s.budgets.forEach(b=>{
         const alloc=N(b.alokasi)+b.sub.reduce((x,y)=>x+N(y.alokasi),0);
-        const spend=spendKatLocal[b.id]||0;
+        const spend=spendByKat[b.id]||0;
         const pct=alloc>0?spend/alloc*100:0;
         if(alloc>0&&pct>=85&&pct<100) alerts.push({type:"warn",title:`📊 Budget ${b.kat} ${lang==="en"?"Almost Over":"Hampir Habis"}`,body:`${lang==="en"?"Used":"Sudah terpakai "} ${pct.toFixed(0)}% (${IDR(spend)} ${lang==="en"?"of":"dari"} ${IDR(alloc)})`});
         if(alloc>0&&pct>=100) alerts.push({type:"danger",title:`🚨 Budget ${b.kat} ${lang==="en"?"Over Budget!":"Melebihi Batas!"}`,body:lang==="en"?`Over by ${IDR(spend-alloc)} — already at ${pct.toFixed(0)}% of allocation`:`Kelebihan ${IDR(spend-alloc)} — sudah ${pct.toFixed(0)}% dari alokasi`});
@@ -3875,7 +3894,7 @@ export default function App(){
     };
     runChecks();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[s.utang, s.budgets, s.txs, s.recurring, s.processedRecurring, s.dismissedAlerts, s.bulan, s.tahun, lang,IDR]);
+  },[s.utang, s.budgets, s.txs, s.recurring, s.processedRecurring, s.dismissedAlerts, s.bulan, s.tahun, s.budgetStartDay, s.budgetCursor, lang,IDR]);
 
   const requestNotifPermission=async()=>{
     if(!("Notification" in window)){showToast(lang==="en"?"❌ Browser does not support notifications":"❌ Browser tidak mendukung notifikasi");return;}
@@ -3975,7 +3994,7 @@ export default function App(){
   const [txForm,setTxForm]=useState({tipe:"pengeluaran",tgl:today(),ket:"",jml:"",katId:s.budgets[0]?.id||"",customKat:"",subKat:"",dompetId:1,dompetTo:2,biaya:"",goalId:"",budgetExcluded:false});
   const [txErrors,setTxErrors]=useState({});
   useEffect(()=>setTxErrors({}),[modal?.type,modal?.editTxId]);
-  const txFormBudgets=budgetsForPeriod(s,String(txForm.tgl||"").slice(0,7));
+  const txFormBudgets=budgetsForDate(s,txForm.tgl);
   const [bulkRows,setBulkRows]=useState([{tgl:today(),jml:"",tipe:"pengeluaran",dompetId:1,katId:s.budgets[0]?.id||"",ket:""}]);
   const [utForm,setUtForm]=useState({tipe:"utang",tgl:today(),provider:"",nama:"",jml:"",tempo:"",ket:"",sourceType:"wallet",sourceId:s.dompet[0]?.id||""});
   const [goalForm,setGoalForm]=useState({nama:"",target:"",kumpul:"",deadline:"",icon:"⭐"});
@@ -4050,17 +4069,35 @@ export default function App(){
   const runwayReal=totalOut>0?(totalSaldo/totalOut).toFixed(1):0;
   const totalBudget=s.budgets.reduce((a,b)=>a+N(b.alokasi)+b.sub.reduce((x,y)=>x+N(y.alokasi),0),0);
   const investasiBudgetId=s.budgets.find(b=>String(b.kat).toLowerCase()==="investasi")?.id||"";
-  const budgetRealization=useMemo(()=>buildBudgetRealization(txBulan,s.budgets,N),[txBulan,s.budgets]);
+  const startDay=budgetDay(s.budgetStartDay);
+  const activeBudgetPeriodKey=budgetPeriodKey(s)||dateKey(now).slice(0,7);
+  const currentBudgetKey=cycleForDate(dateKey(now),startDay);
+  const [budgetYear,budgetMonth]=activeBudgetPeriodKey.split("-").map(Number);
+  const budgetRange=useMemo(()=>cycleRange(activeBudgetPeriodKey,startDay),[activeBudgetPeriodKey,startDay]);
+  const budgetDates=useMemo(()=>{
+    const format=key=>new Date(key+"T00:00:00").toLocaleDateString(lang==="en"?"en-GB":"id-ID",{day:"numeric",month:"short",year:"numeric"});
+    return format(budgetRange.start)+" - "+format(budgetRange.end);
+  },[budgetRange,lang]);
+  const budgetLabel=startDay===1?MONTHS_L[budgetMonth-1]+" "+budgetYear:budgetDates;
+  const budgetTx=useMemo(()=>startDay===1?txBulan:s.txs.filter(tx=>{
+    const date=String(tx.tgl||"").slice(0,10);
+    return date>=budgetRange.start&&date<=budgetRange.end;
+  }),[budgetRange,startDay,txBulan,s.txs]);
+  const budgetRealization=useMemo(()=>buildBudgetRealization(budgetTx,s.budgets,N),[budgetTx,s.budgets]);
+  useEffect(()=>{
+    if(!cloudReady||!onboarded||!isApproved||syncConflict||accountRecovery||startDay===1||!s.followPayday||currentBudgetKey===activeBudgetPeriodKey) return;
+    setS(p=>p.followPayday&&p.budgetStartDay===startDay?{...p,budgetCursor:currentBudgetKey}:p);
+  },[cloudReady,onboarded,isApproved,syncConflict,accountRecovery,startDay,s.followPayday,currentBudgetKey,activeBudgetPeriodKey,setS]);
   const spendByKat=budgetRealization.totalsByBudget;
   const unassignedBudgetTransactions=budgetRealization.unassigned;
   const totalBudgetUsed=Object.values(spendByKat).reduce((a,v)=>a+N(v),0);
   const latestCategorizedBudgetTransaction=useMemo(()=>[...s.txs]
     .filter(tx=>(isCashflowExpense(tx)||["tabungan","investasi"].includes(tx.tipe))&&findTransactionBudget(tx,s.budgets)&&tx.tgl)
     .sort((a,b)=>String(b.tgl).localeCompare(String(a.tgl)))[0]||null,[s.txs,s.budgets]);
-  const latestBudgetPeriodKey=String(latestCategorizedBudgetTransaction?.tgl||"").slice(0,7);
-  const activeBudgetPeriodKey=`${yr}-${String(bulanIdx+1).padStart(2,"0")}`;
+  const latestBudgetPeriodKey=cycleForDate(latestCategorizedBudgetTransaction?.tgl,startDay);
+
   const suggestedBudgetTransaction=totalBudgetUsed===0&&latestBudgetPeriodKey&&latestBudgetPeriodKey!==activeBudgetPeriodKey?latestCategorizedBudgetTransaction:null;
-  const dailyBudgetBreakdown=getDailyBudgetBreakdown({year:yr,monthIndex:bulanIdx,totalBudget,totalUsed:totalBudgetUsed,now});
+  const dailyBudgetBreakdown=getDailyBudgetBreakdown({year:budgetYear,monthIndex:budgetMonth-1,startDay,totalBudget,totalUsed:totalBudgetUsed,now});
   const {
     remainingBudget:sisaAnggaran,
     currentDay:hariIni,
@@ -4086,15 +4123,15 @@ export default function App(){
 
   const tagihan=useMemo(()=>{
     const list=[];
-    const period=`${yr}-${String(bulanIdx+1).padStart(2,"0")}`;
+    const period=activeBudgetPeriodKey;
     s.budgets.forEach(b=>b.sub.forEach((sb,subIndex)=>{
       if(!sb.tempo) return;
       const billRef=`${b.id}:${subIndex}`;
-      const payment=getBillPayment(s.txs,b,sb,subIndex,period);
+      const payment=getBillPayment(s.txs,b,sb,subIndex,period,startDay);
       list.push({...sb,kat:b.kat,katId:b.id,subIndex,billRef,paid:payment.paid,paidTxId:payment.transactionId});
     }));
     return list.sort((a,b)=>Number(a.tempo)-Number(b.tempo));
-  },[s.budgets,s.txs,yr,bulanIdx]);
+  },[s.budgets,s.txs,activeBudgetPeriodKey,startDay]);
   const billCalendar=useMemo(()=>{
     const base=today();
     const toKey=dt=>dateKey(dt);
@@ -4140,7 +4177,8 @@ export default function App(){
     const label=score>=80?"Sehat":score>=60?"Terkendali":score>=40?"Perlu dijaga":"Berisiko";
     return {list,total,dueSoon,overdue,nearest,ratio,score,label};
   },[s.utang,totalIn]);
-  const topKat=useMemo(()=>{const m={};txBulan.filter(isCashflowExpense).forEach(t=>{const b=s.budgets.find(b=>b.id===Number(t.katId));const nm=String(t.customKat||"").trim()||b?.kat||(lang==="en"?"Other":"Lainnya");m[nm]=(m[nm]||0)+N(t.jml);});return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,5);},[txBulan,s.budgets,lang]);
+  const pieData=useMemo(()=>expenseBreakdown(s,txBulan,lang),[txBulan,s.budgets,s.budgetPeriods,s.budgetPeriodBaseline,s.bulan,s.tahun,s.budgetStartDay,s.budgetCursor,lang]);
+  const topKat=useMemo(()=>pieData.slice(0,5).map(({name,value})=>[name,value]),[pieData]);
 
   const skorTabungan=Math.min(savRate/20*100,100);
   const skorDisiplin=totalBudget>0?Math.max(0,100-Math.max(0,(totalBudgetUsed-totalBudget)/totalBudget*100)):totalBudgetUsed===0?100:80;
@@ -4180,9 +4218,10 @@ export default function App(){
   },[s.dompet,s.txs,s.budgets,totalIn,totalOut,totalFuture,savRate,rasioOut,skorTotal,netCash,runwayReal,topKat,IDRs]);
 
   const isCurrentPeriod=bulanIdx===new Date().getMonth()&&yr===new Date().getFullYear();
-  const daysPassed=isCurrentPeriod?hariIni:hariDlmBulan;
+  const calendarDays=new Date(yr,bulanIdx+1,0).getDate();
+  const daysPassed=isCurrentPeriod?now.getDate():calendarDays;
   const dailyAvg=daysPassed>0?totalOut/daysPassed:0;
-  const prediksiOut=isCurrentPeriod?Math.round(dailyAvg*hariDlmBulan):totalOut;
+  const prediksiOut=isCurrentPeriod?Math.round(dailyAvg*calendarDays):totalOut;
   const prediksiSisa=totalIn-prediksiOut;
 
   const prevIn=N(s.prevPemasukan),prevOut=N(s.prevPengeluaran);
@@ -4236,15 +4275,7 @@ export default function App(){
     });
     return grouped;
   },[reportTransactions]);
-  const reportExpenseData=useMemo(()=>{
-    const grouped=new Map();
-    reportTransactions.filter(isCashflowExpense).forEach(tx=>{
-      const budget=budgetsForPeriod(s,String(tx.tgl||"").slice(0,7)).find(item=>sameId(item.id,tx.katId));
-      const name=String(tx.customKat||"").trim()||budget?.kat||(lang==="en"?"Other":"Lainnya");
-      grouped.set(name,(grouped.get(name)||0)+N(tx.jml));
-    });
-    return [...grouped.entries()].map(([name,value])=>({name,value})).sort((a,b)=>b.value-a.value);
-  },[reportTransactions,s.budgets,s.budgetPeriods,s.budgetPeriodBaseline,s.bulan,s.tahun,lang]);
+  const reportExpenseData=useMemo(()=>expenseBreakdown(s,reportTransactions,lang),[reportTransactions,s.budgets,s.budgetPeriods,s.budgetPeriodBaseline,s.bulan,s.tahun,s.budgetStartDay,s.budgetCursor,lang]);
   const reportIncomeCategoryData=useMemo(()=>{
     const grouped=new Map();
     reportTransactions.filter(tx=>tx.tipe==="pemasukan").forEach(tx=>{
@@ -4254,7 +4285,7 @@ export default function App(){
     return [...grouped.entries()].map(([name,value])=>({name,value,percent:reportTotals.income>0?value/reportTotals.income*100:0})).sort((a,b)=>b.value-a.value);
   },[reportTransactions,reportTotals.income]);
   const reportIncomePieData=reportIncomeCategoryData.map(item=>({name:item.name,value:item.value}));
-  const reportBudgets=useMemo(()=>budgetsForRange(s,reportRange.start,reportRange.end),[s.budgets,s.budgetPeriods,s.budgetPeriodBaseline,s.bulan,s.tahun,reportRange.start,reportRange.end]);
+  const reportBudgets=useMemo(()=>budgetsForRange(s,reportRange.start,reportRange.end),[s.budgets,s.budgetPeriods,s.budgetPeriodBaseline,s.bulan,s.tahun,s.budgetStartDay,s.budgetCursor,reportRange.start,reportRange.end]);
   const reportBudgetTotal=reportBudgets.reduce((sum,b)=>sum+N(b.alokasi)+(b.sub||[]).reduce((subtotal,item)=>subtotal+N(item.alokasi),0),0);
   const reportBudgetUsed=Object.values(reportSpendByKat).reduce((sum,value)=>sum+N(value),0);
   const reportSavingRate=reportTotals.income>0?reportTotals.future/reportTotals.income*100:0;
@@ -4274,7 +4305,7 @@ export default function App(){
 
   useEffect(()=>setTxPage(1),[txSearch,txFilt.dompet,txFilt.tipe,txFilt.startDate,txFilt.endDate]);
 
-  const pieData=s.budgets.filter(b=>spendByKat[b.id]>0).map(b=>({name:b.icon+" "+b.kat,value:spendByKat[b.id]||0}));
+  const budgetGoalUsage=useMemo(()=>sumGoalFundUsage(budgetTx,N),[budgetTx]);
   const incomeCategoryData=useMemo(()=>{
     const grouped=new Map();
     txBulan.filter(tx=>tx.tipe==="pemasukan").forEach(tx=>{
@@ -4565,8 +4596,8 @@ export default function App(){
     // Tagihan jatuh tempo
     s.budgets.forEach(b=>b.sub.forEach((sb,subIndex)=>{
       if(sb.tempo){
-        const reminderPeriod=`${now_date.getFullYear()}-${String(now_date.getMonth()+1).padStart(2,"0")}`;
-        if(getBillPayment(s.txs,b,sb,subIndex,reminderPeriod).paid) return;
+        const reminderPeriod=cycleForDate(dateKey(now_date),startDay);
+        if(getBillPayment(s.txs,b,sb,subIndex,reminderPeriod,startDay).paid) return;
         const tDate=new Date(now_date.getFullYear(),now_date.getMonth(),Number(sb.tempo));
         const diff=Math.ceil((tDate-now_date)/(1000*60*60*24));
         if(diff>=0&&diff<=7){list.push({icon:sb.emoji||b.icon,title:`${lang==="en"?"Bill":"Tagihan"}: ${sb.nama}`,msg:diff===0?(lang==="en"?"Due TODAY!":"Jatuh tempo HARI INI!"):(lang==="en"?"due in "+diff+" days":diff+" hari lagi jatuh tempo"),tag:lang==="en"?"Bill":"Tagihan",color:diff<=1?"danger":"warning",amount:N(sb.alokasi)});}
@@ -4621,10 +4652,10 @@ export default function App(){
     s.budgets.forEach(b=>{
       const spend=spendByKat[b.id]||0;const alloc=N(b.alokasi)+b.sub.reduce((x,y)=>x+N(y.alokasi),0);
       if(alloc>0&&spend>alloc){const lebih=spend-alloc;list.push({kat:b.kat,icon:b.icon,type:"over",msg:`Pengeluaran ${b.kat} melebihi budget ${IDR(alloc)}. Bisa hemat ${IDR(lebih)}.`});}
-      else if(alloc>0&&spend<alloc*0.3&&daysPassed>15){list.push({kat:b.kat,icon:b.icon,type:"under",msg:`Budget ${b.kat} baru terpakai ${PCT(alloc>0?spend/alloc*100:0)}. Pertimbangkan realokasi.`});}
+      else if(alloc>0&&spend<alloc*0.3&&hariIni>15){list.push({kat:b.kat,icon:b.icon,type:"under",msg:`Budget ${b.kat} baru terpakai ${PCT(alloc>0?spend/alloc*100:0)}. Pertimbangkan realokasi.`});}
     });
     return list;
-  },[s.budgets,spendByKat,daysPassed,IDR]);
+  },[s.budgets,spendByKat,hariIni,IDR]);
   const reportNarrative=useMemo(()=>{
     const topExpense=reportExpenseData[0];
     const topName=topExpense?.name || "belum ada kategori dominan";
@@ -4781,16 +4812,19 @@ export default function App(){
     setS(p=>({...p,budgets:p.budgets.map(b=>({...b,alokasi:storeMoney(Math.round((defaults[b.kat]||0.05)*incomeBase)),sub:b.sub||[]}))}));
     showToast(incomeBase>0?"Template budget pemula diterapkan":"Template kategori disiapkan. Isi pemasukan dulu agar nominal otomatis lebih pas.");
   };
+  const selectBudgetPeriod=key=>{
+    const [year,month]=key.split("-").map(Number);
+    setS(p=>startDay===1?{...p,bulan:MONTHS[month-1],tahun:String(year)}
+      :{...p,budgetCursor:key,followPayday:key===currentBudgetKey});
+  };
+  const changeBudgetDay=day=>{
+    setS(p=>({...p,budgetStartDay:day,budgetCursor:day===1?null:cycleForDate(dateKey(now),day),followPayday:day!==1}));
+  };
   const moveBudgetPeriod=offset=>{
-    const next=new Date(yr,bulanIdx+offset,1);
-    setS(p=>({...p,bulan:MONTHS[next.getMonth()],tahun:String(next.getFullYear())}));
+    const next=new Date(budgetYear,budgetMonth-1+offset,1);
+    selectBudgetPeriod(dateKey(next).slice(0,7));
   };
-  const openCurrentBudgetPeriod=()=>setS(p=>({...p,bulan:MONTHS[now.getMonth()],tahun:String(now.getFullYear())}));
-  const openBudgetPeriodFromDate=date=>{
-    const [year,month]=String(date||"").split("-").map(Number);
-    if(!year||!month)return;
-    setS(p=>({...p,bulan:MONTHS[month-1],tahun:String(year)}));
-  };
+  const openCurrentBudgetPeriod=()=>selectBudgetPeriod(currentBudgetKey);
   const addHabitPresets=()=>{
     const presets=[
       {nama:"Catat transaksi hari ini",icon:"🧾",target:"1x per hari"},
@@ -4997,7 +5031,7 @@ export default function App(){
 
     // Budget analysis
     const budgetAnalysis = s.budgets.map(b=>{
-      const spent = txBulan.filter(t=>isCashflowExpense(t)&&t.katId===b.id).reduce((a,t)=>a+N(t.jml),0);
+      const spent = budgetRealization.totalsByBudget[b.id]||0;
       const alloc = N(b.alokasi||0)+b.sub.reduce((a,x)=>a+N(x.alokasi||0),0);
       const pct = alloc>0 ? Math.round(spent/alloc*100) : 0;
       const status = pct>=100?"LEWATI":pct>=85?"HAMPIR":pct>=50?"WASPADA":"AMAN";
@@ -5143,7 +5177,7 @@ ${ATURDUITKU_PRODUCT_KNOWLEDGE.replace(/\bRp/g,currencySymbol)}
 - Saving Rate: ${savingRate}% ${N(savingRate)>=20?"✅ bagus!":N(savingRate)>=10?"🟡 bisa lebih baik":"⚠️ perlu ditingkatkan"}
 - Top pengeluaran: ${topSpend||"belum ada"}
 
-📊 BUDGET STATUS
+📊 BUDGET STATUS (${budgetDates})
   ${budgetAnalysis||"Belum ada budget"}
 
 ⭐ GOALS
@@ -6565,7 +6599,7 @@ Saldo amplop bertambah.`}]);
       const totalBal = s.dompet.reduce((a,d)=>a+Num(d.saldo),0);
       const katSpend = {};
       txM.filter(tx=>(isCashflowExpense(tx)||["tabungan","investasi"].includes(tx.tipe))&&tx.katId).forEach(tx=>{
-        const b=budgetsForPeriod(s,String(tx.tgl||"").slice(0,7)).find(b=>sameId(b.id,tx.katId));
+        const b=budgetsForDate(s,tx.tgl).find(b=>sameId(b.id,tx.katId));
         const nm=String(tx.customKat||"").trim()||b?.kat||(isEN?"Other":"Lainnya");
         katSpend[nm]=(katSpend[nm]||0)+Num(tx.jml);
       });
@@ -6992,7 +7026,7 @@ Saldo amplop bertambah.`}]);
       return;
     }
     const automaticIncomeCategory=tx.tipe==="pemasukan"&&(tx.incomeCategoryAuto===true||(!tx.customKat&&tx.katId==="Lainnya"));
-    const directExpenseCategory=tx.tipe==="pengeluaran"&&!tx.budgetExcluded?budgetsForPeriod(s,String(tx.tgl||"").slice(0,7)).find(b=>sameId(b.id,tx.katId)):null;
+    const directExpenseCategory=tx.tipe==="pengeluaran"&&!tx.budgetExcluded?budgetsForDate(s,tx.tgl).find(b=>sameId(b.id,tx.katId)):null;
     setTxForm({
       tipe:tx.tipe,
       tgl:tx.tgl||today(),
@@ -7105,7 +7139,7 @@ Saldo amplop bertambah.`}]);
     const cleanDescription=String(ket||"").trim().replace(/\s+/g," ").slice(0,120);
     const isEditing=modal?.editTxId!==undefined;
     if(isEditing&&!cleanDescription){showToast("Nama transaksi tidak boleh kosong.");return;}
-    const transactionBudgets=budgetsForPeriod(s,String(tgl).slice(0,7));
+    const transactionBudgets=budgetsForDate(s,tgl);
     const selectedExpenseCategory=transactionBudgets.find(b=>sameId(b.id,katId));
     const usesCustomCategory=(tipe==="pemasukan"&&katId==="Lainnya")||(tipe==="pengeluaran"&&selectedExpenseCategory?.kat==="Lainnya");
     const cleanCustomCategory=String(customKat||"").trim().replace(/\s+/g," ").slice(0,40);
@@ -7144,9 +7178,9 @@ Saldo amplop bertambah.`}]);
       if(commitEditedTransaction(savedTx)!==null) return;
       setS(p=>({...p,dompet:applyTransactionToWallets(p.dompet,savedTx),txs:[savedTx,...p.txs]}));
       setTxForm(f=>({...f,tgl:today(),ket:"",jml:"",customKat:"",subKat:"",goalId:""}));
-      const inActiveBudgetPeriod=transactionMatchesBudgetPeriod(savedTx,yr,bulanIdx);
+      const inActiveBudgetPeriod=transactionMatchesBudgetPeriod(savedTx,budgetYear,budgetMonth-1,startDay);
       const savedMonthIndex=Number(String(tgl).slice(5,7))-1;
-      const savedMessage=savedTx.budgetExcluded?"Transaksi tersimpan di luar budget dan tetap masuk saldo serta laporan.":inActiveBudgetPeriod?t("toast_expenseOk"):`Transaksi tersimpan untuk ${MONTHS_L[savedMonthIndex]||tgl} ${String(tgl).slice(0,4)}. Budget aktif tetap ${MONTHS_L[bulanIdx]} ${s.tahun}.`;
+      const savedMessage=savedTx.budgetExcluded?"Transaksi tersimpan di luar budget dan tetap masuk saldo serta laporan.":inActiveBudgetPeriod?t("toast_expenseOk"):`Transaksi tersimpan untuk ${MONTHS_L[savedMonthIndex]||tgl} ${String(tgl).slice(0,4)}. Budget aktif tetap ${budgetLabel}.`;
       showToast(savedMessage);closeModal();return;
     }
 
@@ -7211,7 +7245,7 @@ Saldo amplop bertambah.`}]);
         jml:pN(r.jml),
         ket:r.ket||"",
       });
-      return r.tipe==="pengeluaran"?prepareExpenseTransactionCategory(transaction,budgetsForPeriod(s,String(r.tgl||"").slice(0,7))):transaction;
+      return r.tipe==="pengeluaran"?prepareExpenseTransactionCategory(transaction,budgetsForDate(s,r.tgl)):transaction;
     });
     let simulatedWallets=s.dompet;
     for(const tx of newTxs){
@@ -7559,7 +7593,7 @@ Saldo amplop bertambah.`}]);
     const hasWalletContext=walletContextDelta!==null&&walletContextDelta!==undefined;
     const walletContextIncoming=hasWalletContext&&walletContextDelta>0;
     const spentGoal=t.goalSpendId?s.goals.find(goal=>sameId(goal.id,t.goalSpendId)):null;
-    const kat=findTransactionBudget(t,budgetsForPeriod(s,String(t.tgl||"").slice(0,7)));
+    const kat=findTransactionBudget(t,budgetsForDate(s,t.tgl));
     const isInternalTransfer=["transfer_internal_keluar","transfer_internal_masuk"].includes(t.tipe);
     const isTransfer=t.tipe==="transfer";
     const isReceivableOut=t.tipe==="piutang_keluar";
@@ -8181,14 +8215,14 @@ button,.bottom-nav-item,.nav-item,.quick-action-item,.icon-action{-webkit-user-s
                 <button type="button" onClick={()=>closeModal()} aria-label="Tutup rincian budget harian" style={{width:40,height:40,borderRadius:12,border:`1px solid ${T.border}`,background:T.cardAlt,color:T.muted,fontWeight:900,cursor:"pointer",fontFamily:"inherit",flexShrink:0}}>X</button>
               </div>
               <div style={{background:T.infoBg,border:`1px solid ${T.infoBorder}`,borderRadius:14,padding:"13px 14px",fontSize:12,color:T.info,lineHeight:1.6,marginBottom:14}}>
-                <strong>Bukan diambil dari dompet tertentu.</strong> Angka ini memakai seluruh budget bulanan yang kamu atur, dikurangi realisasi bulan ini, lalu dibagi jumlah hari yang masih tersisa termasuk hari ini.
+                <strong>{budgetLabel}</strong>. Sisa budget dibagi jumlah hari yang tersisa, termasuk hari ini. Saldo dompet tidak dipakai dalam perhitungan ini.
               </div>
               <div style={{display:"grid",gap:8,marginBottom:14}}>
                 {[
                   ["Total budget bulanan",IDR(totalBudget)],
-                  ["Sudah terpakai bulan ini",`- ${IDR(totalBudgetUsed)}`],
+                  ["Terpakai pada periode ini",`- ${IDR(totalBudgetUsed)}`],
                   ["Sisa budget",IDR(sisaAnggaran)],
-                  ...(totalGoalUsage>0?[["Penggunaan dana Goal",`${IDR(totalGoalUsage)} (terpisah, tidak mengurangi budget)`]]:[]),
+                  ...(budgetGoalUsage>0?[["Penggunaan dana Goal",`${IDR(budgetGoalUsage)} (terpisah, tidak mengurangi budget)`]]:[]),
                   ["Hari yang masih dihitung",`${sisaHari} hari`],
                 ].map(([label,value],index)=><div key={label} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,padding:"11px 12px",borderRadius:11,background:index===2?T.okBg:T.cardAlt,border:`1px solid ${index===2?T.okBorder:T.border}`}}>
                   <span style={{fontSize:12,color:T.muted,fontWeight:700}}>{label}</span>
@@ -8515,7 +8549,8 @@ button,.bottom-nav-item,.nav-item,.quick-action-item,.icon-action{-webkit-user-s
 
             {modal.type==="reconcileWallet"&&(()=>{
               const wallet=findWallet(s.dompet,modal.walletId);
-              const actual=N(modal.actual),current=walletBalanceAtDate(wallet,s.txs,modal.date??today()),diff=actual-current;
+              const ready=modal.actual!==""&&Boolean(modal.date??today());
+              const current=walletBalanceAtDate(wallet,s.txs,modal.date??today()),diff=ready?roundMoney(N(modal.actual)-current):0;
               return <section data-testid="wallet-reconciliation">
                 <h2 style={{fontSize:17,fontWeight:900,color:T.text,margin:"0 0 4px",overflowWrap:"anywhere"}}>{lang==="en"?"Reconcile balance":"Cocokkan saldo"} {wallet?.nama}</h2>
                 <p style={{fontSize:13,color:T.sub,lineHeight:1.55,margin:"0 0 16px"}}>{lang==="en"?"Enter the actual balance from your bank, e-wallet or cash. The difference is recorded as a balance correction, not income or spending. Existing transactions stay unchanged.":"Masukkan saldo rekening, e-wallet, atau uang tunai yang sebenarnya. Selisih dicatat sebagai koreksi saldo, bukan pemasukan atau pengeluaran. Riwayat transaksi tetap tersimpan."}</p>
@@ -8523,10 +8558,13 @@ button,.bottom-nav-item,.nav-item,.quick-action-item,.icon-action{-webkit-user-s
                 <input id="balance-reference-date" type="date" max={today()} value={modal.date??today()} onChange={e=>setModal(m=>({...m,date:e.target.value}))} style={{...IS,marginBottom:14}}/>
                 <div style={{display:"flex",flexWrap:"wrap",gap:9,marginBottom:14}}>
                   <div style={{flex:"1 1 180px",minWidth:0,padding:"11px 12px",borderRadius:8,background:T.cardAlt,border:`1px solid ${T.border}`}}><div style={{fontSize:11,color:T.sub,fontWeight:700,marginBottom:4}}>{lang==="en"?"Recorded balance at reference date":"Saldo aplikasi pada tanggal acuan"}</div><div data-testid="reconciliation-current" style={{fontSize:15,fontWeight:800,color:T.text,overflowWrap:"anywhere"}}>{IDR(current)}</div></div>
-                  <div style={{flex:"1 1 180px",minWidth:0,padding:"11px 12px",borderRadius:8,background:diff===0?T.okBg:T.warnBg,border:`1px solid ${diff===0?T.okBorder:T.warnBorder}`}}><div style={{fontSize:11,color:T.sub,fontWeight:700,marginBottom:4}}>{lang==="en"?"Correction":"Selisih"}</div><div data-testid="reconciliation-difference" style={{fontSize:15,fontWeight:800,color:diff===0?T.ok:T.warn,overflowWrap:"anywhere"}}>{diff>0?"+":""}{IDR(diff)}</div></div>
+                  <div style={{flex:"1 1 180px",minWidth:0,padding:"11px 12px",borderRadius:8,background:diff===0?T.okBg:T.warnBg,border:`1px solid ${diff===0?T.okBorder:T.warnBorder}`}}><div style={{fontSize:11,color:T.sub,fontWeight:700,marginBottom:4}}>{lang==="en"?"Correction":"Selisih"}</div><div data-testid="reconciliation-difference" style={{fontSize:15,fontWeight:800,color:diff===0?T.ok:T.warn,overflowWrap:"anywhere"}}>{ready?(diff>0?"+":"")+IDR(diff):"-"}</div></div>
                 </div>
-                <Field label={<>Saldo sebenarnya pada tanggal acuan</>} labelStyle={LS}><CurIn value={modal.actual} onChange={v=>setModal(m=>({...m,actual:v}))} placeholder="0" style={{...IS,marginBottom:14}}/></Field>
-                <Btn onClick={reconcileWallet} ch={diff===0?"Saldo sudah cocok":"Simpan koreksi saldo"} c={diff===0?T.ok:T.accent} style={{width:"100%",padding:"12px",minHeight:44}}/>
+                <Field label={<>Saldo sebenarnya pada tanggal acuan</>} labelStyle={LS}><CurIn allowEmpty value={modal.actual} onChange={v=>setModal(m=>({...m,actual:v}))} placeholder={lang==="en"?"Actual balance":"Isi saldo, bukan selisih"} style={{...IS,marginBottom:14}}/></Field>
+                <p aria-live="polite" style={{fontSize:13,color:T.sub,margin:"0 0 14px",overflowWrap:"anywhere"}}>
+                  {ready?<>{lang==="en"?"Balance now after correction: ":"Saldo sekarang setelah koreksi: "}<strong>{IDR(roundMoney(N(wallet?.saldo)+diff))}</strong></>:lang==="en"?"Enter 0 for an empty wallet.":"Jika saldo habis, ketik 0."}
+                </p>
+                <Btn disabled={!ready||diff===0} onClick={reconcileWallet} ch={ready&&diff===0?"Saldo sudah cocok":"Simpan koreksi saldo"} c={ready&&diff===0?T.ok:T.accent} style={{width:"100%",padding:"12px",minHeight:44}}/>
                 <button type="button" onClick={()=>closeModal()} style={{width:"100%",minHeight:44,marginTop:8,border:`1px solid ${T.inputBorder}`,borderRadius:8,background:T.card,color:T.sub,fontWeight:700,fontFamily:"inherit",cursor:"pointer"}}>{lang==="en"?"Cancel":"Batal"}</button>
               </section>;
             })()}
@@ -9040,7 +9078,7 @@ button,.bottom-nav-item,.nav-item,.quick-action-item,.icon-action{-webkit-user-s
             {/* Progress Pengeluaran */}
             <Card ch={<>
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
-                <div style={{fontWeight:700,fontSize:13,color:T.text}}>{t("budgetMonthProg")}</div>
+                <div style={{fontWeight:700,fontSize:13,color:T.text}}>{startDay===1?t("budgetMonthProg"):budgetDates}</div>
                 <div style={{fontSize:11,color:T.muted}}>{t("dayOf")}-{hariIni}/{hariDlmBulan}</div>
               </div>
               {[
@@ -9179,7 +9217,7 @@ button,.bottom-nav-item,.nav-item,.quick-action-item,.icon-action{-webkit-user-s
                   </div>
                   <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:7}}>
                     <button onClick={()=>setModal({type:"walletHistory",walletId:d.id})} style={{padding:"9px 10px",borderRadius:9,border:`1px solid ${T.border}`,background:T.cardAlt,color:T.accent,fontSize:11,fontWeight:800,cursor:"pointer",fontFamily:"inherit"}}>Riwayat saldo</button>
-                    <button onClick={()=>setModal({type:"reconcileWallet",walletId:d.id,title:`${lang==="en"?"Reconcile balance":"Cocokkan saldo"}: ${d.nama}`,actual:storeMoney(N(d.saldo))})} style={{padding:"9px 10px",minHeight:44,borderRadius:9,border:`1px solid ${T.accent}55`,background:T.accentBg,color:T.accent,fontSize:11,fontWeight:800,cursor:"pointer",fontFamily:"inherit"}}>Cocokkan saldo</button>
+                    <button onClick={()=>setModal({type:"reconcileWallet",walletId:d.id,title:`${lang==="en"?"Reconcile balance":"Cocokkan saldo"}: ${d.nama}`,actual:""})} style={{padding:"9px 10px",minHeight:44,borderRadius:9,border:`1px solid ${T.accent}55`,background:T.accentBg,color:T.accent,fontSize:11,fontWeight:800,cursor:"pointer",fontFamily:"inherit"}}>{lang==="en"?"Reconcile balance":"Cocokkan saldo"}</button>
                   </div>
                 </div>
               ))}
@@ -9328,15 +9366,28 @@ button,.bottom-nav-item,.nav-item,.quick-action-item,.icon-action{-webkit-user-s
           {page==="budget"&&<>
             <div aria-label="Pilih periode budget" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,marginBottom:10,flexWrap:"wrap"}}>
               <div style={{display:"flex",alignItems:"center",gap:8}}>
-                <button type="button" onClick={()=>moveBudgetPeriod(-1)} title="Bulan sebelumnya" aria-label="Bulan budget sebelumnya" style={{width:36,height:36,borderRadius:9,border:`1px solid ${T.border}`,background:T.card,color:T.accent,fontSize:22,cursor:"pointer",display:"grid",placeItems:"center",fontFamily:"inherit"}}>‹</button>
-                <div style={{minWidth:isMobile?150:190,textAlign:"center"}}><div style={{fontSize:15,fontWeight:900,color:T.text}}>{MONTHS_L[bulanIdx]} {s.tahun}</div><div style={{fontSize:10,color:T.muted,marginTop:2}}>Alokasi tersimpan per bulan<br/>Realisasi mengikuti tanggal transaksi</div></div>
-                <button type="button" onClick={()=>moveBudgetPeriod(1)} title="Bulan berikutnya" aria-label="Bulan budget berikutnya" style={{width:36,height:36,borderRadius:9,border:`1px solid ${T.border}`,background:T.card,color:T.accent,fontSize:22,cursor:"pointer",display:"grid",placeItems:"center",fontFamily:"inherit"}}>›</button>
+                <button type="button" onClick={()=>moveBudgetPeriod(-1)} title="Bulan sebelumnya" aria-label="Bulan budget sebelumnya" style={{width:44,height:44,flexShrink:0,borderRadius:9,border:`1px solid ${T.border}`,background:T.card,color:T.accent,fontSize:22,cursor:"pointer",display:"grid",placeItems:"center",fontFamily:"inherit"}}>‹</button>
+                <div style={{minWidth:130,textAlign:"center",flex:1}}>
+                  <div data-testid="budget-period-label" style={{fontSize:15,fontWeight:900,color:T.text,lineHeight:1.45}}>{budgetLabel}</div>
+                  <div style={{fontSize:12,color:T.sub,marginTop:2}}>{lang==="en"?"Spending follows transaction dates":"Realisasi mengikuti tanggal transaksi"}</div>
+                </div>
+                <button type="button" onClick={()=>moveBudgetPeriod(1)} title="Bulan berikutnya" aria-label="Bulan budget berikutnya" style={{width:44,height:44,flexShrink:0,borderRadius:9,border:`1px solid ${T.border}`,background:T.card,color:T.accent,fontSize:22,cursor:"pointer",display:"grid",placeItems:"center",fontFamily:"inherit"}}>›</button>
               </div>
-              {!isCurrentPeriod&&<Btn onClick={openCurrentBudgetPeriod} ch="Ke bulan ini" c={T.accent} outline style={{padding:"8px 12px",fontSize:11}}/>}
+              {activeBudgetPeriodKey!==currentBudgetKey&&<Btn onClick={openCurrentBudgetPeriod} ch={startDay===1?"Ke bulan ini":"Ke periode sekarang"} c={T.accent} outline style={{padding:"8px 12px",fontSize:12,minHeight:44}}/>}
+            </div>
+            <div style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap",marginBottom:14}}>
+              <label htmlFor="budget-start-day" style={{fontSize:13,color:T.text,fontWeight:700}}>{lang==="en"?"Budget start day":"Tanggal mulai budget"}</label>
+              <select id="budget-start-day" value={startDay} onChange={e=>changeBudgetDay(Number(e.target.value))} style={{...IS,width:"auto",minHeight:44,flexShrink:0}}>
+                {Array.from({length:31},(_,i)=><option key={i} value={i+1}>{i===0?(lang==="en"?"1 (calendar)":"1 (kalender)"):i+1}</option>)}
+              </select>
+              <div style={{flex:"1 1 260px",color:T.sub,fontSize:12,lineHeight:1.55}}>
+                {startDay===1?(lang==="en"?"Choose your payday to budget from one paycheck to the next.":"Gajian tanggal 27? Pilih 27 untuk mengatur budget sampai tanggal 26 bulan berikutnya."):(lang==="en"?"No month-end closing needed. Reports still use calendar months.":"Tidak perlu tutup buku. Laporan bulanan tetap mengikuti kalender.")}
+                {startDay>28&&(lang==="en"?" Shorter months use the last day.":" Jika tanggalnya tidak ada, periode mulai pada hari terakhir bulan itu.")}
+              </div>
             </div>
             <div style={{background:T.hero,borderRadius:16,padding:"20px 26px",marginBottom:20,color:"white",display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:12}}>
               <div>
-                <div style={{fontSize:10,opacity:.72,letterSpacing:1.2,textTransform:"uppercase",marginBottom:4}}>Budget {MONTHS_L[bulanIdx]} {s.tahun}</div>
+                <div style={{fontSize:12,opacity:.9,marginBottom:4}}>Budget {budgetLabel}</div>
                 <div style={{fontSize:isMobile?20:28,fontWeight:900,marginBottom:4}}><AnimatedAmount value={totalBudget}/></div>
                 <div style={{fontSize:12,opacity:.78}}>{t("budgetUsed")} {IDR(totalBudgetUsed)} • {t("budgetLeft")} {IDR(Math.max(totalBudget-totalBudgetUsed,0))}</div>
               </div>
@@ -9351,14 +9402,14 @@ button,.bottom-nav-item,.nav-item,.quick-action-item,.icon-action{-webkit-user-s
               </div>
             </div>
 
-            {suggestedBudgetTransaction&&(()=>{const [suggestedYear,suggestedMonth]=String(suggestedBudgetTransaction.tgl).split("-").map(Number);return <div style={{display:"flex",alignItems:isMobile?"stretch":"center",justifyContent:"space-between",gap:12,flexDirection:isMobile?"column":"row",padding:"12px 14px",marginBottom:14,borderRadius:10,background:T.infoBg,border:`1px solid ${T.infoBorder}`}}>
-              <div><div style={{fontSize:12,fontWeight:900,color:T.info}}>Realisasi {MONTHS_L[bulanIdx]} masih kosong</div><div style={{fontSize:11,color:T.sub,lineHeight:1.5,marginTop:2}}>Transaksi berkategori terbaru ada pada {MONTHS_L[suggestedMonth-1]} {suggestedYear}. Pindah periode untuk melihatnya masuk ke budget.</div></div>
-              <Btn onClick={()=>openBudgetPeriodFromDate(suggestedBudgetTransaction.tgl)} ch={`Lihat ${MONTHS_L[suggestedMonth-1]} ${suggestedYear}`} c={T.info} outline style={{padding:"8px 12px",fontSize:11,flexShrink:0}}/>
+            {suggestedBudgetTransaction&&(()=>{const [suggestedYear,suggestedMonth]=latestBudgetPeriodKey.split("-").map(Number);return <div style={{display:"flex",alignItems:isMobile?"stretch":"center",justifyContent:"space-between",gap:12,flexDirection:isMobile?"column":"row",padding:"12px 14px",marginBottom:14,borderRadius:10,background:T.infoBg,border:`1px solid ${T.infoBorder}`}}>
+              <div><div style={{fontSize:12,fontWeight:900,color:T.info}}>Realisasi {budgetLabel} masih kosong</div><div style={{fontSize:11,color:T.sub,lineHeight:1.5,marginTop:2}}>Transaksi berkategori terbaru masuk ke budget {MONTHS_L[suggestedMonth-1]} {suggestedYear}. Pindah periode untuk melihatnya masuk ke budget.</div></div>
+              <Btn onClick={()=>selectBudgetPeriod(latestBudgetPeriodKey)} ch={`Lihat ${MONTHS_L[suggestedMonth-1]} ${suggestedYear}`} c={T.info} outline style={{padding:"8px 12px",fontSize:11,flexShrink:0}}/>
             </div>;})()}
 
             {unassignedBudgetTransactions.length>0&&<div style={{display:"flex",alignItems:isMobile?"stretch":"center",justifyContent:"space-between",gap:12,flexDirection:isMobile?"column":"row",padding:"12px 14px",marginBottom:14,borderRadius:10,background:T.warnBg,border:`1px solid ${T.warnBorder}`}}>
-              <div><div style={{fontSize:12,fontWeight:900,color:T.warn}}>{unassignedBudgetTransactions.length} transaksi di luar budget</div><div style={{fontSize:11,color:T.sub,lineHeight:1.5,marginTop:2}}>Transaksi tetap masuk saldo dan laporan, tetapi tidak dihitung ke realisasi {MONTHS_L[bulanIdx]} {s.tahun}. Edit kategorinya bila ingin memasukkannya ke budget.</div></div>
-              <Btn onClick={()=>{setTxFilt({dompet:"",tipe:"",sub:"",budgetStatus:"unassigned",startDate:`${activeBudgetPeriodKey}-01`,endDate:`${activeBudgetPeriodKey}-${String(new Date(yr,bulanIdx+1,0).getDate()).padStart(2,"0")}`});setTxSearch("");setTxPage(1);setPage("trans");}} ch="Periksa transaksi" c={T.warn} outline style={{padding:"8px 12px",fontSize:11,flexShrink:0}}/>
+              <div><div style={{fontSize:12,fontWeight:900,color:T.warn}}>{unassignedBudgetTransactions.length} transaksi di luar budget</div><div style={{fontSize:11,color:T.sub,lineHeight:1.5,marginTop:2}}>Transaksi tetap masuk saldo dan laporan, tetapi tidak dihitung ke realisasi {budgetLabel}. Edit kategorinya bila ingin memasukkannya ke budget.</div></div>
+              <Btn onClick={()=>{setTxFilt({dompet:"",tipe:"",sub:"",budgetStatus:"unassigned",startDate:budgetRange.start,endDate:budgetRange.end});setTxSearch("");setTxPage(1);setPage("trans");}} ch="Periksa transaksi" c={T.warn} outline style={{padding:"8px 12px",fontSize:11,flexShrink:0}}/>
             </div>}
 
             <Card ch={<>
@@ -9452,7 +9503,7 @@ button,.bottom-nav-item,.nav-item,.quick-action-item,.icon-action{-webkit-user-s
                             <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:10,marginBottom:8}}>
                               <div>
                                 <div style={{fontSize:11,fontWeight:900,color:T.text}}>Transaksi pembentuk realisasi</div>
-                                <div style={{fontSize:9,color:T.muted,lineHeight:1.45,marginTop:2}}>Berdasarkan kategori {b.kat} pada {MONTHS_L[bulanIdx]} {s.tahun}. Dompet sumber adalah penanda rencana; realisasi mengikuti kategori transaksi.</div>
+                                <div style={{fontSize:9,color:T.muted,lineHeight:1.45,marginTop:2}}>Berdasarkan kategori {b.kat} pada {budgetLabel}. Dompet sumber adalah penanda rencana; realisasi mengikuti kategori transaksi.</div>
                               </div>
                               <span style={{fontSize:11,fontWeight:900,color:T.accent,whiteSpace:"nowrap"}}>{IDRs(spend)||`${currencySymbol} 0`}</span>
                             </div>
@@ -9471,7 +9522,7 @@ button,.bottom-nav-item,.nav-item,.quick-action-item,.icon-action{-webkit-user-s
                           </div>}
                           {b.sub.map((sb,si)=>{
                             const billRef=`${b.id}:${si}`;
-                            const paid=getBillPayment(txBulan,b,sb,si,`${yr}-${String(bulanIdx+1).padStart(2,"0")}`).paid;
+                            const paid=getBillPayment(budgetTx,b,sb,si,activeBudgetPeriodKey,startDay).paid;
                             const bill={...sb,kat:b.kat,katId:b.id,subIndex:si,billRef,paid};
                             return <div key={si} data-testid="budget-subcategory-row" style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto",gap:8,alignItems:"center",padding:"10px",background:paid?T.okBg:T.cardAlt,borderRadius:8,marginBottom:6,border:`1px solid ${paid?T.okBorder:T.borderLight}`,minWidth:0}}>
                               <div style={{display:"flex",gap:7,alignItems:"center",minWidth:0}}>
@@ -10569,8 +10620,8 @@ button,.bottom-nav-item,.nav-item,.quick-action-item,.icon-action{-webkit-user-s
 
                 <Card ch={<>
                   <Sec t="Tutup Buku" sub="Simpan pembanding bulan ini sebelum masuk periode berikutnya."/>
-                  <div style={{fontSize:12,color:T.muted,lineHeight:1.65,marginBottom:12}}>Cocok dipakai akhir bulan. Sistem menyimpan pemasukan dan pengeluaran bulan aktif sebagai acuan laporan bulan depan.</div>
-                  <Btn onClick={()=>setModal({type:"confirm",title:"Tutup buku bulan ini?",msg:"Pemasukan dan pengeluaran bulan ini disimpan sebagai pembanding, lalu periode aktif pindah ke bulan berikutnya. Data transaksi tetap aman.",onConfirm:closeMonth})} ch="Tutup buku bulan ini" c={T.info} style={{padding:"9px 14px",fontSize:12}}/>
+                  <div style={{fontSize:12,color:T.muted,lineHeight:1.65,marginBottom:12}}>Tutup buku menyimpan pembanding bulan kalender, bukan mengatur ulang saldo. Untuk mengikuti tanggal gajian, atur Tanggal mulai budget di menu Budget.</div>
+                  <Btn onClick={()=>setModal({type:"confirm",title:"Tutup buku bulan ini?",msg:"Pemasukan dan pengeluaran bulan kalender disimpan sebagai pembanding. Bulan laporan maju satu bulan. Saldo dan tanggal gajian tidak berubah.",onConfirm:closeMonth})} ch="Tutup buku bulan ini" c={T.info} style={{padding:"9px 14px",fontSize:12}}/>
                 </>}/>
 
                 <Card ch={<>

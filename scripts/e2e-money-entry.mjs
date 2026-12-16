@@ -86,7 +86,7 @@ try{
         await page.getByRole('button',{name:'Lanjut →',exact:true}).click();
         const opening=page.getByRole('textbox',{name:'Saldo Awal BCA',exact:true});await opening.waitFor();
         assert.equal(await opening.getAttribute('inputmode'),code==='IDR'?'numeric':'decimal');
-        await opening.pressSequentially('1500000');assert.equal(await opening.inputValue(),'1500000');
+        await opening.pressSequentially('1500000');assert.equal(await opening.inputValue(),code==='IDR'?'1.500.000':'1500000');
         const fractional=code==='IDR'?'250000':code==='TND'?'1234.567':'1234.56';
         await page.getByRole('textbox',{name:'Saldo Awal GoPay',exact:true}).pressSequentially(fractional);
         assert.equal(await opening.inputValue(),money.editN('1500000'));
@@ -138,6 +138,18 @@ try{
         await navigate('Laporan');await page.getByText('Royalti QA',{exact:true}).first().waitFor();
         await page.screenshot({path:`.e2e-artifacts/money-${id}-income.png`});await audit();
         await navigate('Transaksi');const beforeCalculator=await local();tx=await newTransaction();
+        if(code==='IDR'){
+          await tx.getByRole('button',{name:'Transfer',exact:true}).click();
+          const amount=tx.locator('#transaction-amount');
+          await amount.fill('');await amount.pressSequentially('200000');
+          assert.equal(await amount.inputValue(),'200.000');
+          await page.screenshot({path:`.e2e-artifacts/transfer-idr-${width}.png`});
+          await amount.press('Home');await amount.press('ArrowRight');await amount.press('5');
+          assert.equal(await amount.inputValue(),'2.500.000');
+          await amount.press('Backspace');assert.equal(await amount.inputValue(),'200.000');
+          await amount.fill('Rp 1.250.000');assert.equal(await amount.inputValue(),'1.250.000');
+          await tx.getByRole('button',{name:'Keluar',exact:true}).click();
+        }
         await tx.locator('#transaction-amount').fill('0');await tx.getByRole('button',{name:'Kalkulator',exact:true}).click();
         const calculator=page.getByRole('dialog',{name:'Kalkulator',exact:true});await calculator.waitFor();
         const useResult=calculator.getByRole('button',{name:'Gunakan hasil',exact:true});await useResult.waitFor();await eventually(()=>useResult.isEnabled(),'Calculator engine did not load');
@@ -157,6 +169,7 @@ try{
         assert.equal(moneyNumber(afterCalculator.dompet[0].saldo),moneyNumber(beforeCalculator.dompet[0].saldo)-45000);
         await navigate('Dompet');const reconcile=page.getByRole('button',{name:'Cocokkan saldo',exact:true}).first();await reconcile.click();
         let panel=page.getByTestId('wallet-reconciliation');await panel.waitFor();
+        assert.ok(await panel.getByRole('button',{name:'Simpan koreksi saldo'}).isDisabled());
         const original=await local(),actual=code==='IDR'?333333:code==='TND'?1234.567:1234.56,date='2026-10-31';
         await panel.locator('#balance-reference-date').fill(date);const previous=walletBalanceAtDate(original.dompet[0],original.txs,date);
         assert.equal(await panel.getByTestId('reconciliation-current').innerText(),formatMoney(previous,code));

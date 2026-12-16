@@ -1,10 +1,11 @@
 import { isCashflowExpense } from "./cashflowClassification.js";
+import { cycleForDate } from "./budgetCycle.js";
 
 export const budgetPeriodKey = (year, monthIndex) =>
   `${Number(year)}-${String(Number(monthIndex) + 1).padStart(2, "0")}`;
 
-export const transactionMatchesBudgetPeriod = (transaction, year, monthIndex) =>
-  String(transaction?.tgl || "").slice(0, 7) === budgetPeriodKey(year, monthIndex);
+export const transactionMatchesBudgetPeriod = (transaction, year, monthIndex, startDay=1) =>
+  cycleForDate(transaction?.tgl,startDay) === budgetPeriodKey(year, monthIndex);
 
 export const isBudgetTrackedTransaction = transaction =>
   isCashflowExpense(transaction) || ["tabungan", "investasi"].includes(transaction?.tipe);

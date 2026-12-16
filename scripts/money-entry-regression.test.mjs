@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
 import {calculateMoneyExpression} from '../src/moneyCalculation.js';
-import {createMoneyTools,parseMoneyInput} from '../src/moneyFormat.js';
+import {createMoneyTools,parseMoneyInput,rupiahEdit} from '../src/moneyFormat.js';
 import {incomeCategoryLabel,normalizeIncomeTransaction} from '../src/incomeCategory.js';
 
+assert.equal(createMoneyTools('IDR').editN('200000'),'200.000');
+assert.deepEqual(rupiahEdit('200.000','200000',3,'deleteContentBackward'),{raw:'20000',position:2});
+assert.deepEqual(rupiahEdit('200.000','200000',3,'deleteContentForward'),{raw:'20000',position:4});
+assert.deepEqual(rupiahEdit('200.000','21500.000',3,'insertText'),{raw:'21500000',position:4});
+assert.deepEqual(rupiahEdit('','Rp 1.500.000',12,'insertFromPaste'),{raw:'1500000',position:9});
 for(const code of ['IDR','MYR','SGD','THB','TND']) {
   const money=createMoneyTools(code);
   let raw='';

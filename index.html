@@ -220,7 +220,7 @@
     </script>
     <script type="module" src="/src/main.jsx"></script>
     <script>
-      if ("serviceWorker" in navigator) {
+      if ("%MODE%" !== "development" && "serviceWorker" in navigator) {
         let refreshing = false;
         const hadServiceWorkerController = Boolean(navigator.serviceWorker.controller);
         navigator.serviceWorker.addEventListener("controllerchange", () => {

@@ -8,10 +8,12 @@ await mkdir('.e2e-artifacts',{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true});
 try {
   for(const width of [390,1440]) {
-    const context=await browser.newContext({viewport:{width,height:900},locale:'id-ID',timezoneId:'Asia/Makassar'});
+    const context=await browser.newContext({viewport:{width,height:900},locale:'id-ID',timezoneId:'Asia/Makassar',serviceWorkers:'block',reducedMotion:'reduce'});
+    await context.addInitScript(()=>{localStorage.setItem('aturduitku_tour_done','1');localStorage.setItem('aturduitku_lang','id');});
     const page=await context.newPage();
     const errors=[];
     page.on('pageerror',error=>errors.push(error.message));
+    page.setDefaultTimeout(12000);
     let cloud={version:7,onboarded:true,updatedAt:new Date().toISOString(),data:{
       name:'QA Monthly Budget',bulan:'Oktober',tahun:'2026',budgets:[
         {id:1,kat:'Transportasi',icon:'MOVE',kelas:'Kebutuhan',alokasi:'500000',sub:[]},
@@ -59,8 +61,8 @@ try {
       assert.fail('Monthly budget snapshot was not saved');
     };
     await page.goto(`${base}/#login`,{waitUntil:'domcontentloaded'});
-    await page.getByPlaceholder('Email').fill(process.env.E2E_EMAIL);
-    await page.getByPlaceholder('Password').fill(process.env.E2E_PASSWORD);
+    await page.getByLabel('Email',{exact:true}).fill(process.env.E2E_EMAIL);
+    await page.getByLabel('Password',{exact:true}).fill(process.env.E2E_PASSWORD);
     await page.getByRole('button',{name:'Masuk dengan Email',exact:true}).click();
     await page.getByTestId('page-title').waitFor({timeout:45000});
     for(const name of ['Nanti dulu','Nanti']) {
@@ -122,6 +124,46 @@ try {
     await waitSaved();
     assert.equal(cloud.data.dompet[0].saldo,'550000');
     assert.equal(cloud.data.txs.length,2);
+    await navigate('Budget');
+    const day=page.getByLabel('Tanggal mulai budget',{exact:true});
+    const beforeCycle=await local();
+    await day.selectOption('27');
+    assert.match(await page.getByTestId('budget-period-label').innerText(),/^27 .* - 26 /);
+    const label=await page.getByTestId('budget-period-label').innerText();
+    await page.getByRole('button',{name:'Bulan budget sebelumnya',exact:true}).click();
+    assert.notEqual(await page.getByTestId('budget-period-label').innerText(),label);
+    await page.getByRole('button',{name:'Bulan budget berikutnya',exact:true}).click();
+    assert.equal(await page.getByTestId('budget-period-label').innerText(),label);
+    await waitSaved();
+    assert.deepEqual(cloud.data.dompet,beforeCycle.dompet);
+    assert.deepEqual(cloud.data.txs,beforeCycle.txs);
+    assert.equal(cloud.data.bulan,beforeCycle.bulan);
+    const key=cloud.data.budgetCursor;
+    const [yy,mm]=key.split('-').map(Number);
+    const following=new Date(Date.UTC(yy,mm,1)).toISOString().slice(0,7);
+    const boundaryDates=[key+'-26',key+'-27',following+'-26',following+'-27'];
+    cloud.data.txs=boundaryDates.flatMap((tgl,i)=>[true,false].map(inPlan=>({
+      id:100+i+(inPlan?0:10),tipe:'pengeluaran',tgl,jml:String(10000*(i+1)),dompetId:'cash',
+      ket:(inPlan?'Dalam ':'Luar ')+tgl,katId:inPlan?1:'',budgetExcluded:!inPlan,
+    })));
+    cloud.version++;
+    await page.evaluate(()=>localStorage.removeItem('aturduitku_data'));
+    await page.reload();await page.getByTestId('page-title').waitFor();await navigate('Budget');
+    assert.equal(await day.inputValue(),'27');
+    assert.equal(await page.getByTestId('budget-period-label').innerText(),label);
+    await page.getByText(/Terpakai Rp 50\.000/).first().waitFor();
+    await page.getByText('2 transaksi di luar budget',{exact:true}).waitFor();
+    await page.screenshot({path:`.e2e-artifacts/payday-${width}.png`});
+    await card('Transportasi').locator('button[aria-expanded]').click();
+    const details=await card('Transportasi').innerText();
+    for(const [i,date] of boundaryDates.entries())assert.equal(details.includes('Dalam '+date),i===1||i===2);
+    await page.getByRole('button',{name:'Periksa transaksi',exact:true}).click();
+    const rows=page.getByTestId('transaction-row');
+    await rows.first().waitFor();assert.equal(await rows.count(),2);
+    const review=(await rows.allInnerTexts()).join(' ');
+    for(const [i,date] of boundaryDates.entries())assert.equal(review.includes('Luar '+date),i===1||i===2);
+    await navigate('Budget');
+    await day.selectOption('1');await checkPlan('300000');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1),false);
     assert.deepEqual(errors,[]);
     console.log(`PASS monthly budget ${width}: close month, 500k/300k isolation, subcategory and category retention, cloud reload, independent report period`);

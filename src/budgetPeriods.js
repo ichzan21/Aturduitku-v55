@@ -1,10 +1,12 @@
 import { displayNumber } from './financeLedger.js';
+import { budgetDay, cycleForDate, cycleRange, inclusiveDays } from './budgetCycle.js';
 
 const MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 const validKey = key => /^\d{4}-(0[1-9]|1[0-2])$/.test(key);
 const copyBudgets = budgets => budgets.map(budget => ({...budget,sub:(budget.sub||[]).map(item=>({...item}))}));
 
 export function budgetPeriodKey(data) {
+  if(budgetDay(data.budgetStartDay)>1 && validKey(data.budgetCursor)) return data.budgetCursor;
   const month = MONTHS.indexOf(data.bulan);
   const key = `${data.tahun}-${String(month+1).padStart(2,'0')}`;
   return validKey(key) ? key : null;
@@ -32,6 +34,10 @@ export function budgetsForPeriod(data, key) {
   return (preceding ? periods[preceding] : data.budgetPeriodBaseline)||data.budgets||[];
 }
 
+export function budgetsForDate(data,date) {
+  return budgetsForPeriod(data,cycleForDate(date,data.budgetStartDay));
+}
+
 export function updateBudgetPeriods(previous, updater) {
   const next = updater(previous);
   if (next===previous) return previous;
@@ -50,13 +56,13 @@ export function updateBudgetPeriods(previous, updater) {
 export function budgetsForRange(data, start, end) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||start>end) return [];
   const result = new Map();
-  let [year,month] = start.slice(0,7).split('-').map(Number);
-  while (`${year}-${String(month).padStart(2,'0')}`<=end.slice(0,7)) {
+  const firstKey=cycleForDate(start,data.budgetStartDay),lastKey=cycleForDate(end,data.budgetStartDay);
+  if(!validKey(firstKey)||!validKey(lastKey)) return [];
+  let [year,month] = firstKey.split('-').map(Number);
+  while (`${year}-${String(month).padStart(2,'0')}`<=lastKey) {
     const key = `${year}-${String(month).padStart(2,'0')}`;
-    const days = new Date(Date.UTC(year,month,0)).getUTCDate();
-    const first = key===start.slice(0,7) ? Number(start.slice(8)) : 1;
-    const last = key===end.slice(0,7) ? Number(end.slice(8)) : days;
-    const scale = (last-first+1)/days;
+    const range=cycleRange(key,data.budgetStartDay);
+    const scale=inclusiveDays(start>range.start?start:range.start,end<range.end?end:range.end)/range.days;
     for (const budget of budgetsForPeriod(data,key)) {
       const id = String(budget.id);
       const merged = result.get(id)||{...budget,alokasi:0,sub:[]};

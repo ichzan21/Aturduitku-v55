@@ -98,8 +98,28 @@ export function formatMoneyInput(value,currency='IDR') {
 
 export function formatMoneyEditing(value,currency='IDR') {
   const info=currencyInfo(currency),formatted=formatMoneyInput(value,info.code);
+  if(info.code==='IDR') return formatted;
   const group=formattersFor(info).group;
   return group?formatted.replaceAll(group,''):formatted;
+}
+
+// Anchor the caret to digits, not punctuation inserted or removed by grouping.
+export function rupiahEdit(previous,text,caret,inputType) {
+  let raw=parseMoneyInput(text,'IDR');
+  let before=parseMoneyInput(text.slice(0,caret),'IDR').length;
+  if(previous.length===text.length+1 && raw===parseMoneyInput(previous,'IDR')) {
+    if(inputType==='deleteContentBackward' && before>0) {
+      raw=raw.slice(0,before-1)+raw.slice(before);
+      before--;
+    } else if(inputType==='deleteContentForward') {
+      raw=raw.slice(0,before)+raw.slice(before+1);
+    }
+  }
+  const formatted=formatMoneyInput(raw,'IDR');
+  let position=formatted.length,remaining=raw.length-before;
+  while(position>0 && remaining>0) if(formatted[--position]!=='.') remaining--;
+  if(formatted[position-1]==='.') position--;
+  return {raw,position};
 }
 
 export function createMoneyTools(currency='IDR') {

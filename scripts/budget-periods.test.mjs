@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { budgetPeriodKey, budgetsForPeriod, budgetsForRange, normalizeBudgetPeriods, updateBudgetPeriods } from '../src/budgetPeriods.js';
 import { getBudgetAllocation } from '../src/budgetAllocation.js';
+import { budgetDay, cycleForDate, cycleRange } from '../src/budgetCycle.js';
+import { getDailyBudgetBreakdown } from '../src/dailyBudget.js';
+import { budgetsForDate } from '../src/budgetPeriods.js';
+import { transactionMatchesBudgetPeriod, buildBudgetRealization } from '../src/budgetRealization.js';
+import { getBillPayment } from '../src/billPayment.js';
 
 const legacy={bulan:'Oktober',tahun:'2026',budgets:[
   {id:1,kat:'Transportasi',kelas:'Kebutuhan',alokasi:'500000',sub:[]},
@@ -85,5 +90,44 @@ assert.deepEqual(budgetsForPeriod(empty,'2027-01'),[],'An empty plan is intentio
 const otherAccount=normalizeBudgetPeriods({...legacy,budgets:[{id:'new',alokasi:'10',sub:[]}]});
 assert.equal(otherAccount.budgetPeriods['2026-10'][0].id,'new','Loading another account must not reuse history');
 const server=readFileSync(new URL('../api/users/data.js',import.meta.url),'utf8');
+for(const invalid of [undefined,null,0,32,1.5,'27'])assert.equal(budgetDay(invalid),1);
+assert.deepEqual(cycleRange('2026-11',27),{start:'2026-11-27',end:'2026-12-26',days:30});
+assert.deepEqual(cycleRange('2026-12',27),{start:'2026-12-27',end:'2027-01-26',days:31});
+assert.equal(cycleForDate('2027-01-26',27),'2026-12');
+assert.equal(cycleForDate('2027-01-27',27),'2027-01');
+for(const day of [1,2,27,28,29,30,31])for(const year of [2024,2026]){
+  for(let month=1;month<=12;month++){
+    const key=year+'-'+String(month).padStart(2,'0');
+    const {start,end}=cycleRange(key,day);
+    assert.equal(cycleForDate(start,day),key);
+    assert.equal(cycleForDate(end,day),key);
+    const next=new Date(Date.parse(end)+86400000).toISOString().slice(0,10);
+    assert.notEqual(cycleForDate(next,day),key);
+    assert.equal(cycleRange(cycleForDate(next,day),day).start,next);
+  }
+}
+const payday=updateBudgetPeriods(state,p=>({...p,budgetStartDay:27,budgetCursor:'2026-11'}));
+assert.equal(budgetsForDate(payday,'2026-11-26')[0].alokasi,'500000');
+assert.equal(budgetsForDate(payday,'2026-11-27')[0].alokasi,'300000');
+assert.equal(budgetsForDate(payday,'2026-12-26')[0].alokasi,'300000');
+assert.equal(budgetsForDate(payday,'2026-12-27')[0].alokasi,'250000');
+assert.equal(budgetsForRange(payday,'2026-11-27','2026-12-26')[0].alokasi,300000);
+assert.ok(Math.abs(budgetsForRange(payday,'2026-11-01','2026-11-30')[0].alokasi-(500000*26/31+300000*4/30))<1e-7);
+const txs=['2026-11-26','2026-11-27','2026-12-26','2026-12-27'].map((tgl,i)=>({tgl,tipe:'pengeluaran',jml:100*(i+1),katId:1,subKat:'Internet'}));
+const included=txs.filter(tx=>transactionMatchesBudgetPeriod(tx,2026,10,27));
+assert.deepEqual(included,[txs[1],txs[2]]);
+assert.equal(buildBudgetRealization(included,payday.budgets).totalsByBudget[1],500);
+assert.equal(getBillPayment(txs,payday.budgets[0],{nama:'Internet',alokasi:500},0,'2026-11',27).amount,500);
+for(const [day,remaining] of [[1,26],[25,2],[26,1],[27,0]]){
+  const result=getDailyBudgetBreakdown({year:2026,monthIndex:10,startDay:27,totalBudget:300000,totalUsed:50000,now:new Date(2026,11,day)});
+  assert.equal(result.daysRemaining,remaining);
+  assert.equal(result.dailyBudget,remaining?250000/remaining:0);
+}
+const moved=updateBudgetPeriods(payday,p=>({...p,budgetCursor:'2026-12'}));
+assert.equal(moved.budgets[0].alokasi,'250000');
+assert.equal(moved.bulan,state.bulan);
+assert.deepEqual(moved.dompet,state.dompet);
+assert.deepEqual(moved.txs,state.txs);
+assert.equal(updateBudgetPeriods(moved,p=>({...p,budgetStartDay:1,budgetCursor:null})).budgets[0].alokasi,'300000');
 assert.match(server,/mergeFields: Object.keys\(savedFields\)/,'Cloud saves must replace snapshots rather than resurrect deleted monthly plans');
 console.log('Budget period isolation passed: close month, edits, subcategories, deletion, legacy migration, reload, year boundary and report ranges');
