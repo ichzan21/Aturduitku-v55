@@ -62,6 +62,6 @@ const users={...countQuery(12),where(field,operator,value){assert.equal(field,'c
 const growth=await evaluateUserGrowth({collection(name){assert.equal(name,'users');return users;}});
 assert.deepEqual(growth,{total:12,hour:1,day:3,alerted:false});
 assert.equal(aggregateReads,3);
-const meSource=readFileSync(new URL('../api/users/me.js',import.meta.url),'utf8');
-assert.match(meSource,/decoded\.admin===true \|\| adminEmails\.includes\(email\)/,'Verified admin claims and server allowlist must agree with requireAdmin');
+const profileSource=readFileSync(new URL('../api/_lib/accountProfileBootstrap.js',import.meta.url),'utf8');
+assert.match(profileSource,/decoded\.admin===true\s*\|\|\s*adminEmails\.includes\(email\)/,'Verified admin claims and server allowlist must agree with requireAdmin');
 console.log('Database quota recovery tests passed: circuit breaker, no retry storms, sparse profile writes, aggregate counts, safe account bootstrap');

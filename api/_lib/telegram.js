@@ -15,7 +15,7 @@ function escapeHtml(value = "") {
     .replace(/>/g, "&gt;");
 }
 
-async function telegram(method, payload) {
+async function telegram(method, payload, {timeoutMs} = {}) {
   const { token } = getTelegramConfig();
   if (!token) return { ok: false, skipped: true, reason: "missing_token" };
 
@@ -23,6 +23,7 @@ async function telegram(method, payload) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
+    ...(timeoutMs?{signal:AbortSignal.timeout(timeoutMs)}:{}),
   });
 
   const data = await response.json().catch(() => ({}));
@@ -121,7 +122,7 @@ export async function sendNewUserApprovalMessage(user) {
         ],
       ],
     },
-  });
+  }, {timeoutMs:5000});
 }
 
 export async function sendSystemHealthAlert({ severity = "warning", title, lines = [], action = "Buka Dashboard Admin untuk melihat detail." }) {
