@@ -50,7 +50,7 @@ export default function Home() {
     skor: <Laci warna="mint" aksi={tampak(s, 'habit') && <button type="button" className="tautan" onClick={() => go('habit')}>{T`Quest ${h.hariIni}/${h.semua}`}</button>} judul={<>{T`Skor keuangan`}</>}><p className="angka">{r.skor}<small>{T` dari 100, ${label(r.skor).toLowerCase()}`}</small></p>{r.bagian.map(b => <div className="brs" key={b.nama}><span>{b.nama}<b>{b.nilai}</b></span><Bar tipis n={b.nilai} /></div>)}</Laci>,
   }
   return <><Panggung><div className="depan"><div className="kiri">
-    <p className="salam">{T`Selamat ${T(jam < 11 ? 'pagi' : jam < 15 ? 'siang' : jam < 18 ? 'sore' : 'malam')}, ${s.nama}`}</p>
+    <p className="salam">{s.nama ? T`Selamat ${T(jam < 11 ? 'pagi' : jam < 15 ? 'siang' : jam < 18 ? 'sore' : 'malam')}, ${s.nama}` : T`Selamat ${T(jam < 11 ? 'pagi' : jam < 15 ? 'siang' : jam < 18 ? 'sore' : 'malam')}`}</p>
     <h1>{r.aman < 0 ? T`Hari ini lewat jatah` : T`Hari ini aman belanja`}<strong><Uang n={Math.abs(r.aman)} /></strong></h1>
     <p className="sub">{r.alokasi ? <>{T`Jatah hari ini ${U(r.jatah)}${r.pakaiHariIni > 0 && <>{T`, sudah terpakai ${u(r.pakaiHariIni)}`}</>}. Sisa budget ${u(r.sisa)} untuk ${r.hariSisa} hari.`}</> : <>{T`Atur budget dulu supaya jatah harianmu bisa dihitung. `}<button type="button" className="tautan" onClick={() => go('budget')}>{T`Atur budget`}</button></>}</p>
     <Ketik />

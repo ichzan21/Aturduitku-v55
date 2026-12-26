@@ -67,8 +67,8 @@ assert.equal(validatePdfStatement(lines,[{...rows[0],jml:12.34}],'TND').accurate
 const imported=reconcileImportedStatement([],state.dompet,[],'a',{currency:'TND',closingBalance:1.234});
 assert.equal(imported.wallets[0].saldo,1.234);
 const app=readFileSync(new URL('../src/App.jsx',import.meta.url),'utf8');
-assert.ok(app.includes('CurrencyContext.Provider value={money}'));
-assert.ok(app.includes('data-testid="currency-select"'));
+const {rp,pakaiUang}=await import('../src/baru/uang.js');
+pakaiUang('TND');assert.match(rp(1.234),/1[.,]234/,'The new views write three decimals for TND');pakaiUang('IDR');assert.match(rp(1234567),/1\.234\.567/);
 assert.ok(!app.includes('formatCompactRupiah'),'No hardcoded IDR formatter outside the shared module');
 assert.ok(!app.includes('Rp ${aiMoney('),'AI confirmations must use the account currency');
 console.log('Currency tests passed: five currencies, legacy IDR, fractional input/storage, TND three decimals, transfer/edit/undo, paid debt, AI, CSV/PDF import, reconciliation and portable export');

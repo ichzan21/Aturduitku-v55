@@ -22,7 +22,7 @@ export default {
   'Halaman ini gagal dibuka': 'This page could not open', 'Datamu masih tersimpan. Muat ulang untuk mencoba lagi.': 'Your data is still saved. Reload to try again.', 'Muat ulang': 'Reload',
 
   // Home
-  'Selamat {0}, {1}': 'Good {0}, {1}', 'pagi': 'morning', 'siang': 'afternoon', 'sore': 'afternoon', 'malam': 'evening',
+  'Selamat {0}, {1}': 'Good {0}, {1}', 'Selamat {0}': 'Good {0}', 'pagi': 'morning', 'siang': 'afternoon', 'sore': 'afternoon', 'malam': 'evening',
   'Hari ini aman belanja': 'Safe to spend today', 'Hari ini lewat jatah': 'Over today’s allowance', 'Jatah hari ini {0}{1}. Sisa budget {2} untuk {3} hari.': 'Today’s allowance is {0}{1}. {2} of budget left for {3} {3|day|days}.', ', sudah terpakai {0}': ', {0} already spent', 'Atur budget dulu supaya jatah harianmu bisa dihitung.': 'Set a budget first so your daily allowance can be worked out.', 'Atur budget': 'Set budget',
   'Arus kas': 'Cash flow', 'Sisa budget': 'Budget left', 'Lewat budget': 'Over budget', 'Kekayaan bersih': 'Net worth', 'Cek tiga angka': 'Check three numbers', 'Sudah dicek bulan ini': 'Checked this month', 'Lihat lagi': 'Look again', 'Sekali sebulan, satu menit': 'Once a month, one minute',
   'Uangmu ada di mana': 'Where your money is', 'Di dompet': 'In wallets', 'Di amplop': 'In envelopes', 'Di goals': 'In goals', 'Bulan arus kas': 'Cash flow month', 'Terbaru': 'Latest', 'Lihat semua': 'See all',

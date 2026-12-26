@@ -123,48 +123,29 @@ assert.equal(categorizedExpense.katId,2,"Edit kategori harus dapat memasukkan tr
 assert.equal(categorizedExpense.budgetExcluded,false,"Transaksi yang sudah dipilihkan kategori harus masuk realisasi");
 assert.equal(categorizedExpense.customKat,"","Kategori bebas lama tidak boleh mengalahkan kategori budget baru");
 
-assert.match(appSource, /tipe:"transfer",jml:pN\(jml\),katId:"",customKat:"",subKat:"",goalId:""/,
-  "Transfer baru tidak boleh mewarisi kategori pengeluaran dari form sebelumnya");
-assert.match(appSource, /const txKatLabel=isTransfer\?"Transfer antar dompet"/,
-  "Transfer lama harus selalu tampil sebagai transfer antar dompet, bukan kategori pengeluaran");
-assert.match(appSource, /Transaksi pembentuk realisasi/,
-  "Realisasi budget harus dapat dibuka untuk melihat transaksi penyusunnya");
-assert.match(appSource, /Realisasi mengikuti tanggal transaksi/,
-  "Halaman budget harus menjelaskan bahwa realisasi mengikuti tanggal transaksi");
-assert.match(appSource, /Saldo dompet tetap berkurang dan transaksi tetap masuk laporan, tetapi tidak dihitung sebagai realisasi budget/,
-  "Form harus menjelaskan dampak transaksi di luar budget");
-assert.match(appSource, /<option value="">Di luar budget<\/option>/,
-  "Pengeluaran manual dan massal harus menyediakan pilihan di luar budget");
-assert.doesNotMatch(appSource, /Pilih kategori budget agar transaksi masuk ke realisasi/,
-  "Pengeluaran manual tidak boleh lagi dipaksa masuk kategori budget");
-assert.match(appSource, /aria-expanded=\{sameId\(expandedBudgetId,b\.id\)\}/,
-  "Kontrol rincian realisasi budget harus menyampaikan status buka-tutup secara aksesibel");
-assert.match(appSource, /aria-label=\{canEditTransaction\(t\)\?"Edit nama dan detail transaksi":"Ganti nama transaksi"\}/,
-  "Aksi untuk mengganti nama transaksi harus mudah dikenali");
-assert.match(appSource, /Nama transaksi tidak boleh kosong/,
-  "Nama transaksi hasil edit tidak boleh disimpan kosong");
-assert.match(appSource, /ket:cleanDescription/,
-  "Nama transaksi harus dinormalisasi sebelum disimpan");
-assert.match(appSource, /canEditTransaction\(t\)\?openEditTransaction\(t\):openRenameTransaction\(t\)/,
-  "Semua transaksi harus memiliki aksi rename meski edit detailnya dikunci");
-assert.match(appSource, /displayName:cleanName===String\(tx\.ket\|\|tx\.tipe\|\|"Transaksi"\)\?"":cleanName/,
-  "Rename transaksi terhubung harus memakai nama tampilan tanpa merusak keterangan sumber");
-assert.match(appSource, /Hanya nama yang terlihat yang diubah/,
-  "Modal rename harus menjelaskan bahwa data keuangan tidak ikut berubah");
-assert.doesNotMatch(appSource, /tx && !tx\.locked && !tx\.importRef/,
-  "Transaksi hasil import mutasi harus dapat diedit lengkap");
-assert.match(appSource, /ket:transactionDisplayName\(tx\)/,
-  "Edit lengkap harus memuat nama tampilan terbaru dari transaksi impor");
-assert.match(appSource, /id:previous\.id,\s*displayName:""/,
-  "Edit lengkap harus menyatukan nama baru ke keterangan tanpa menyisakan override lama");
+const { lakukan } = await import("../src/baru/pembukuan.js"), { akun, KINI } = await import("./data-uji.mjs");
+const jalan = (aksi, data = akun()) => lakukan(data, aksi, { kini: KINI, id: 9000000000001 });
+const transferBaru=jalan({type:"tx",tx:{tipe:"tf",tgl:KINI,ket:"",jml:10000,dompet:1,ke:2,kat:1,sub:"Kopi",namaKat:"x"}}).state.txs[0];
+assert.equal(transferBaru.katId+transferBaru.customKat+transferBaru.subKat,"","Transfer baru tidak boleh mewarisi kategori pengeluaran dari form sebelumnya");
+const luarBudget=jalan({type:"tx",tx:{tipe:"out",tgl:KINI,ket:"Kado",jml:10000,dompet:1,kat:null}});
+assert.equal(luarBudget.error,undefined,"Pengeluaran manual harus menyediakan pilihan di luar budget");
+assert.equal(luarBudget.state.txs[0].budgetExcluded,true);
+assert.ok(jalan({type:"nama",id:akun().txs[0].id,nama:"   "}).error,"Nama transaksi tidak boleh disimpan kosong");
+const impor=akun();Object.assign(impor.txs[0],{importRef:"bca-1",displayName:"Nama lama"});
+const diubah=jalan({type:"edit",id:impor.txs[0].id,tx:{tipe:"in",tgl:impor.txs[0].tgl,ket:"Nama baru",jml:Number(impor.txs[0].jml),dompet:1}},impor);
+assert.equal(diubah.error,undefined,"Transaksi hasil import mutasi harus dapat diedit lengkap");
+assert.equal(diubah.state.txs.find(x=>x.id===impor.txs[0].id).displayName,"","Edit lengkap tidak menyisakan nama tampilan lama");
+assert.equal(diubah.state.txs.find(x=>x.id===impor.txs[0].id).ket,"Nama baru");
 
 const {isOutstandingDebt,remainingDebtAmount,debtReminderKey,visibleAlerts}=await import("../src/financialNotifications.js");
 assert.doesNotMatch(appSource,/u\.lunas/,"Daftar, ringkasan, kartu, dan ekspor harus memakai status berdasarkan sisa, bukan hanya flag lama");
-assert.match(appSource,/const settled=!isOutstandingDebt\(u\)/);
-assert.match(appSource,/N\(jml\)>remainingDebtAmount\(selectedDebt\)/,"Pembayaran tidak boleh melebihi sisa kewajiban");
-assert.match(appSource,/txId:paymentTx.id/,"Cicilan baru harus menunjuk transaksi pembayaran");
-assert.match(appSource,/debtId:debt.id/,"Transaksi pembayaran harus menunjuk utang terkait");
-assert.match(appSource,/utang:debtReversal.utang/,"Hapus transaksi harus membatalkan cicilan di daftar utang");
+const utangUji=akun().utang.find(u=>u.id===41),bayar=jalan({type:"tx",tx:{tipe:"kembali",utang:41,jml:10000,dompet:1,tgl:KINI}});
+assert.equal(bayar.error,undefined);
+const cicilanBaru=bayar.state.utang.find(u=>u.id===41).cicilan.at(-1),txBayar=bayar.state.txs[0];
+assert.equal(cicilanBaru.txId,txBayar.id,"Cicilan baru harus menunjuk transaksi pembayaran");
+assert.equal(txBayar.debtId,41,"Transaksi pembayaran harus menunjuk utang terkait");
+assert.ok(jalan({type:"tx",tx:{tipe:"kembali",utang:41,jml:99000000,dompet:1,tgl:KINI}}).error,"Pembayaran tidak boleh melebihi sisa kewajiban");
+assert.deepEqual(jalan({type:"hapus",id:txBayar.id},bayar.state).state.utang.find(u=>u.id===41).cicilan,utangUji.cicilan,"Hapus transaksi harus membatalkan cicilan di daftar utang");
 assert.match(appSource,/catatCicilan\(utang.id,String\(jumlah\),"wallet",dompet.id\)/,"AI harus memakai jalur pembayaran terhubung yang sama");
 const {recordInvestment}=await import("../src/investmentTransaction.js");
 const paidDebt={id:1,jml:"217.500",tempo:"2026-10-01",cicilan:[{jml:"217.500"}]};

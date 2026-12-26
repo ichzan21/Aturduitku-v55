@@ -19,10 +19,7 @@ assert.match(boundarySource, /scheduleModuleLoadRecovery/, "Kegagalan chunk apli
 assert.match(bootSource, /8000 - performance\.now\(\)/, "Waktu bantuan tidak boleh dimulai ulang setiap tahap bootstrap");
 assert.match(bootSource, /window\.location\.reload\(\)/, "Tombol pemulihan hanya memuat ulang halaman");
 assert.doesNotMatch(bootSource, /localStorage|sessionStorage|signOut|fetch\(/, "Layar pemuatan tidak boleh mengubah data atau sesi customer");
-assert.match(appSource, /const GoalCard=\(\{[^}]*lang="id"[^}]*\}\)=>\{/,
-  "GoalCard harus memiliki fallback bahasa agar tidak memicu react_boundary");
-assert.match(appSource, /<GoalCard[^>]*lang=\{lang\}/,
-  "Pilihan bahasa aplikasi harus diteruskan ke GoalCard");
+assert.match(appSource, /bahasa:lang==="en"\?"en":"id"/, "Tampilan harus selalu menerima bahasa yang dikenal agar tidak memicu react_boundary");
 
 assert.equal(classifyRuntimeFailure(new Error("Failed to connect to MetaMask")).kind, "ignored");
 assert.equal(classifyRuntimeFailure("Script error.").kind, "ignored");
@@ -41,7 +38,7 @@ assert.equal(classifyRuntimeFailure(new Error("'text/html' is not a valid JavaSc
 assert.equal(isModuleLoadFailure("Failed to fetch dynamically imported module"), true);
 assert.equal(isRecoverableStorageFailure("IndexedDB database connection closed"), true);
 assert.equal(getRuntimeErrorMessage({ message:"Pesan aman" }), "Pesan aman");
-assert.match(appSource, /e\?\.target\?\.files\?\.\[0\]/, "Pemilih file harus aman saat event tidak lengkap");
+for (const file of ["Gerbang.jsx", "pages/lainnya.jsx"]) assert.doesNotMatch(await readFile(new URL("../src/baru/" + file, import.meta.url), "utf8"), /\.files\[/, "Pemilih file harus aman saat tidak ada berkas yang dipilih");
 assert.match(mainSource, /type:'asset_load_recovery'/, "Kegagalan chunk harus masuk jalur pemulihan, bukan crash biasa");
 assert.match(serviceWorkerSource, /aturduitku-v29-auth-bypass/, "Cache PWA harus berganti versi setelah pemisahan helper login");
 assert.match(serviceWorkerSource, /fetch\(e\.request, \{ cache: 'no-store' \}\)[\s\S]*catch\(\(\) => caches\.match\(e\.request\)\)/,

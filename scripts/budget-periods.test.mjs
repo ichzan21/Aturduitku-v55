@@ -38,8 +38,9 @@ assert.equal(getBudgetAllocation(subEdited.budgets[1]).total,100125.123,'Inline 
 assert.equal(budgetsForPeriod(subEdited,'2026-10')[1].sub[0].alokasi,'200000','Editing a subcategory must leave the prior month untouched');
 assert.deepEqual(subEdited.txs,state.txs);
 assert.deepEqual(subEdited.dompet,state.dompet);
-const appSource=readFileSync(new URL('../src/App.jsx',import.meta.url),'utf8');
-assert.ok(appSource.includes('id={`subcategory-allocation-${b.id}-${si}`}'),'Existing subcategories expose an editable amount field');
+const {lakukan}=await import('../src/baru/pembukuan.js'),{akun,KINI}=await import('./data-uji.mjs');
+{const data=akun(),lama=data.budgets.find(b=>b.id===3),{state:baru,error}=lakukan(data,{type:'simpan',di:'kat',ym:'2026-12',item:{id:3,nama:lama.kat,ikon:'tagihan',grup:'Kebutuhan',dompet:null,alokasi:900000,sub:[{nama:'Listrik',alokasi:250000,tempo:20},{nama:'Internet',alokasi:300000,tempo:null}]}},{kini:KINI,id:1});
+assert.equal(error,undefined);assert.equal(getBudgetAllocation(budgetsForPeriod(baru,'2026-12').find(b=>b.id===3)).total,900000);assert.equal(Number(budgetsForPeriod(baru,'2026-12').find(b=>b.id===3).sub[0].alokasi),250000,'Existing subcategories can be edited from the app');}
 
 // Subcategories, source wallets, deletion and AI/template edits use the same boundary.
 state=updateBudgetPeriods(state,p=>({...p,budgets:p.budgets.map(b=>b.id===2?{...b,dompetId:'bank',sub:[{nama:'Internet',alokasi:'100000'}]}:b)}));

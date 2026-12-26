@@ -11,11 +11,10 @@ assert.equal(formatRupiah(217500), "Rp 217.500", "Daftar transaksi wajib menampi
 assert.equal(formatRupiah(-217500), "-Rp 217.500");
 assert.equal(formatRupiah(1730000-80000), "Rp 1.650.000", "Sisa amplop harus menampilkan seluruh nominal");
 
-const source = await (await import("node:fs/promises")).readFile("src/App.jsx", "utf8");
-assert.ok(source.includes("const idrs = value=>IDRs(value)"), "Export PDF harus memakai formatter mata uang aktif");
-assert.doesNotMatch(source, /\(a\/1e3\)\.toFixed\(0\)\+"rb"/, "Tidak boleh ada pembulatan rb lama di tampilan");
-assert.ok(source.includes("}{IDR(N(t.jml))}"), "Daftar transaksi harus memakai nominal penuh dari mata uang aktif");
-assert.ok(source.includes('data-testid="envelope-used">{IDR(amplopTerpakai)}'), "Terpakai amplop tidak boleh disingkat");
-assert.ok(source.includes('data-testid="envelope-remaining">{IDR(amplopTotal-amplopTerpakai)}'), "Sisa amplop tidak boleh disingkat");
+const { rp, singkat, pakaiUang } = await import("../src/baru/uang.js");
+pakaiUang("IDR");
+assert.match(rp(217500), /217\.500/, "Daftar transaksi di tampilan baru wajib menampilkan nominal penuh");
+assert.match(singkat(7500), /7,5/, "Rp 7.500 tidak boleh dibulatkan menjadi 8 rb");
+assert.match(singkat(217500), /217,5/, "Rp 217.500 tidak boleh dibulatkan menjadi 218 rb");
 
 console.log("Money format tests passed");

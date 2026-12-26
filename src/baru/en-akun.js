@@ -5,6 +5,7 @@ export default {
   'Nabung goal': 'Goal saving', 'Isi amplop': 'Envelope top-up', 'Dipinjamkan': 'Lent out', 'Piutang kembali': 'Loan repaid', 'Piutang masuk goal': 'Loan repaid to goal', 'Transfer sendiri': 'Own transfer', 'Transfer sendiri keluar': 'Own transfer out', 'Transfer sendiri masuk': 'Own transfer in', 'Di luar budget': 'Outside the budget', 'Biaya': 'Fee', 'tanggal': 'date', 'dompet': 'wallet', 'admin': 'admin',
 
   // Masuk dan daftar
+  'Keluar akun': 'Sign out',
   'AturDuitku, catat uang dan atur budget bulanan': 'AturDuitku, track money and plan a monthly budget',
   'Masuk ke akunmu': 'Sign in to your account', 'Buat akun': 'Create an account', 'Masuk atau daftar': 'Sign in or sign up', 'Daftar': 'Sign up',
   'Akun baru terbuka setelah pembayaranmu dicocokkan admin. Ada kendala? Tanya di sini.': 'New accounts open once an admin has matched your payment. Stuck? Ask here.',

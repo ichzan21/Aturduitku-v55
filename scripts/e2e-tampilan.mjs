@@ -1,0 +1,143 @@
+// Alur lengkap di browser dengan login dan server tiruan: apa yang ditekan pengguna, dan apa yang tersimpan di server.
+// Jalankan: node scripts/e2e-tampilan.mjs [bagian nama tes]
+import assert from 'node:assert/strict'
+import { readFile, writeFile, mkdtemp } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { mulai } from './helpers/server-tiruan.mjs'
+import { akun } from './data-uji.mjs'
+
+const m = await mulai(), T = [], uji = (nama, opsi, f) => T.push({ nama, opsi, f })
+const N = v => Number(v), saldo = (d, id) => N(d.dompet.find(x => String(x.id) === String(id)).saldo), baruTx = d => [...d.txs].sort((a, b) => b.id - a.id)[0]
+const alat = x => {
+  const { p } = x, L = () => p.locator('dialog[open]').last()
+  return { ...x, L, tekan: (n, di = p.locator('body')) => di.getByRole('button', { name: n, exact: typeof n === 'string' }).filter({ visible: true }).first().click(), pilih: (n, di = L()) => di.getByRole('radio', { name: n, exact: true }).click(),
+    nominal: async (v, label = 'Nominal') => { const i = L().getByLabel(label, { exact: true }).first(); await i.fill(String(v)) }, tuts: async v => { for (const c of String(v)) await L().getByRole('button', { name: c, exact: true }).first().click() },
+    simpan: (n = 'Simpan') => L().getByRole('button', { name: n, exact: true }).click(), ada: t => p.getByText(t).filter({ visible: true }).first().waitFor({ timeout: 6000 }), tanpaLembar: () => p.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 5000 }) }
+}
+
+uji('masuk: kata sandi salah, lalu benar', { masuk: false, data: akun() }, async ({ p, ke, ada, tekan }) => {
+  await ke('login'); await p.getByLabel('Email').fill('uji@example.invalid'); await p.getByLabel('Kata sandi', { exact: true }).fill('salah'); await p.locator('form button.utama').click(); await ada('Email atau kata sandi belum cocok.')
+  await p.getByLabel('Kata sandi', { exact: true }).fill('benar-1234'); await p.locator('form button.utama').click(); await ada('Hari ini aman belanja')
+})
+uji('lupa kata sandi mengirim tautan', { masuk: false }, async ({ p, ke, ada, tekan }) => {
+  await ke('login'); await tekan('Lupa kata sandi?'); await p.getByLabel('Email').fill('uji@example.invalid'); await tekan('Kirim tautan'); await ada('Periksa emailmu'); assert.deepEqual(await p.evaluate(() => window.__surat), ['reset:uji@example.invalid'])
+})
+uji('akun baru menunggu, lalu terbuka sendiri setelah disetujui', { status: 'pending_review', data: null }, async ({ p, ke, ada, akun, tekan }) => {
+  await ke(''); await ada('Tinggal menunggu admin'); akun.status = 'approved'; await tekan('Periksa lagi'); await ada('Kenalan dulu, yuk')
+})
+uji('penyiapan awal tersimpan ke akun', { data: null }, async ({ p, ke, ada, tekan, tersimpan }) => {
+  await ke(''); await p.getByLabel('Nama panggilanmu').fill('Dewi'); await tekan('Lanjut'); await p.getByLabel('Saldo BCA').fill('1500000'); await tekan('Lanjut'); await p.getByLabel('Makan & Minum').fill('900000'); await tekan('Buka AturDuitku')
+  const d = await tersimpan(1); assert.equal(d.name, 'Dewi'); assert.equal(saldo(d, 1), 1500000); assert.equal(N(d.budgets.find(b => b.kat === 'Makan & Minum').alokasi), 900000); await ada('Selamat pagi, Dewi')
+})
+uji('server gagal: tidak ada yang tertimpa', { data: akun(), gagalMuat: true }, async ({ p, ke, ada, akun: a, tekan }) => {
+  await ke(''); await ada('Server belum bisa memeriksa akunmu'); assert.equal(a.simpan, 0); a.gagalMuat = false; await tekan('Periksa lagi'); await ada('Hari ini aman belanja'); assert.equal(a.data.txs.length, 17)
+})
+uji('membuka semua halaman tidak mengubah data akun', { data: akun() }, async ({ p, ke, akun: a }) => {
+  const awal = structuredClone(a.data); await ke('home'); for (const h of 'dompet transaksi budget amplop goals habit aset utang laporan setting home'.split(' ')) { await p.evaluate(h => { location.hash = h }, h); await p.waitForTimeout(250) }
+  await p.waitForTimeout(2200); for (const k of Object.keys(awal)) assert.deepEqual(a.data[k], awal[k], k)
+})
+uji('transfer dengan biaya memotong dompet asal', { data: akun() }, async t => {
+  await t.ke('dompet'); await t.tekan('Transfer'); await t.tuts('50000'); await t.tekan('Ada biaya transfer?', t.L()); await t.L().getByLabel('Biaya transfer', { exact: true }).last().fill('2500'); await t.simpan()
+  const d = await t.tersimpan(1), x = baruTx(d); assert.equal(x.tipe, 'transfer'); assert.equal(N(x.biaya), 2500); assert.equal(saldo(d, 1), 5000000 - 52500); assert.equal(saldo(d, 2), 350000)
+})
+uji('pemasukan dengan kategori sendiri, lalu diurungkan', { data: akun() }, async t => {
+  await t.ke('dompet'); await t.tekan('Masuk'); await t.tuts('70000'); await t.L().getByLabel('Catatan').fill('Kado ulang tahun'); await t.L().getByRole('button', { name: 'Lainnya', exact: true }).click(); await t.L().getByLabel('Nama kategori').fill('Hadiah'); await t.simpan()
+  const d = await t.tersimpan(1), x = baruTx(d); assert.equal(x.tipe, 'pemasukan'); assert.equal(x.customKat, 'Hadiah'); assert.equal(saldo(d, 1), 5070000)
+  await t.tekan('Urungkan'); const e = await t.tersimpan(2); assert.equal(e.txs.length, 17); assert.equal(saldo(e, 1), 5000000)
+})
+uji('catat cepat dari Home', { data: akun(), lebar: 390, hp: true }, async t => {
+  await t.ke('home'); await t.p.locator('main form input').first().fill('kopi 25rb gopay'); await t.tekan('Simpan')
+  const d = await t.tersimpan(1), x = baruTx(d); assert.equal(N(x.jml), 25000); assert.equal(String(x.dompetId), '2'); assert.equal(String(x.katId), '1'); assert.equal(saldo(d, 2), 275000)
+})
+uji('budget bulan depan tidak mengubah bulan ini', { data: akun() }, async t => {
+  await t.ke('budget'); await t.tekan('Periode berikutnya'); await t.ada('Januari 2027'); await t.tekan('Kategori'); await t.L().getByLabel('Nama').first().fill('Mudik'); await t.nominal(600000, 'Alokasi per bulan'); await t.simpan()
+  const d = await t.tersimpan(1); assert.ok(!d.budgets.some(b => b.kat === 'Mudik')); assert.ok(d.budgetPeriods['2027-01'].some(b => b.kat === 'Mudik'))
+})
+uji('transfer antar dompet sendiri bisa ditolak', { data: akun() }, async t => {
+  await t.ke('transaksi'); await t.tekan('Bukan'); const d = await t.tersimpan(1), a = d.txs.find(x => x.id === 114), b = d.txs.find(x => x.id === 115); assert.equal(a.tipe, 'pengeluaran'); assert.equal(b.tipe, 'pemasukan'); assert.equal(saldo(d, 1), 5000000)
+})
+uji('piutang bisnis dari dana goal', { data: akun() }, async t => {
+  await t.ke('utang'); await t.tekan('Catat utang'); await t.pilih('Piutang bisnis'); await t.L().getByLabel('Dipinjam oleh').fill('Warung'); await t.nominal(100000, 'Jumlah'); await t.L().getByRole('button', { name: /Liburan/ }).click(); await t.simpan()
+  const d = await t.tersimpan(1), u = d.utang.find(x => x.nama === 'Warung'); assert.equal(u.tipe, 'piutangBisnis'); assert.equal(u.sourceType, 'goal'); assert.equal(N(d.goals.find(g => g.id === 11).kumpul), 250000); assert.equal(saldo(d, 1), 5000000)
+})
+uji('piutang diterima ke goal', { data: akun() }, async t => {
+  await t.ke('utang'); await t.p.getByRole('article').filter({ hasText: 'Rani' }).getByRole('button', { name: 'Terima' }).click(); await t.L().getByRole('button', { name: 'Bebas', exact: true }).click(); await t.simpan()
+  const d = await t.tersimpan(1); assert.equal(N(d.goals.find(g => g.id === 12).kumpul), 150000); assert.equal(saldo(d, 1), 5000000); assert.equal(d.utang.find(x => x.id === 42).lunas, true)
+})
+uji('bayar tagihan bulanan dari Utang', { data: akun() }, async t => {
+  await t.ke('utang'); await t.p.locator('li').filter({ hasText: 'Listrik' }).getByRole('button', { name: 'Bayar' }).click(); await t.simpan(); const d = await t.tersimpan(1); assert.equal(saldo(d, 1), 4800000); await t.ada('Sudah dibayar bulan ini')
+})
+uji('cocokkan saldo pada tanggal lampau', { data: akun() }, async t => {
+  await t.ke('dompet'); await t.p.locator('.lantai').getByRole('button', { name: 'Cocokkan', exact: true }).first().click(); await t.nominal(5010000, 'Saldo sebenarnya'); await t.simpan('Sesuaikan saldo')
+  const d = await t.tersimpan(1), x = baruTx(d); assert.equal(x.tipe, 'penyesuaian'); assert.equal(saldo(d, 1), 5010000)
+})
+uji('amplop: buat, pakai, lalu tutup', { data: akun() }, async t => {
+  await t.ke('amplop'); await t.tekan('Buat amplop'); await t.L().getByLabel('Nama').first().fill('Jajan'); await t.nominal(100000, 'Isi pertama'); await t.simpan(); let d = await t.tersimpan(1); assert.equal(saldo(d, 1), 4900000)
+  await t.p.getByRole('article').filter({ hasText: 'Jajan' }).getByRole('button', { name: /Hapus|Tutup/ }).click(); await t.simpan('Tutup amplop'); d = await t.tersimpan(2); assert.equal(saldo(d, 1), 5000000); assert.ok(!d.amplop.some(a => a.nama === 'Jajan'))
+})
+uji('kebiasaan dicentang dan tersimpan', { data: (() => { const a = akun(); a.habits[0].doneDates = ['2026-12-26']; return a })() }, async t => {
+  await t.ke('habit'); await t.p.locator('.panggung').getByRole('button', { name: /Catat/ }).click(); const d = await t.tersimpan(1); assert.ok(d.habits[0].doneDates.includes('2026-12-27'))
+})
+uji('bentrok dua perangkat: pakai yang di akun', { data: akun() }, async t => {
+  await t.ke('dompet'); const lain = structuredClone(t.akun.data); lain.name = 'Dari HP'; lain.txs = [...lain.txs, { ...lain.txs[0], id: 900 }, { ...lain.txs[0], id: 901 }]; Object.assign(t.akun, { data: lain, version: 9 })
+  await t.tekan('Masuk'); await t.tuts('1000'); await t.simpan(); await t.ada('Ada dua versi catatanmu'); assert.equal(t.akun.data.name, 'Dari HP'); await t.tekan('Pakai yang di akun'); await t.tanpaLembar(); await t.p.waitForTimeout(2200); assert.equal(t.akun.data.txs.length, 19); assert.equal(t.akun.data.name, 'Dari HP')
+})
+uji('bentrok dua perangkat: pakai yang di perangkat ini', { data: akun(), lebar: 390, hp: true }, async t => {
+  await t.ke('home'); Object.assign(t.akun, { version: 9 }); await t.tekan('Masuk', t.p.locator('main')); await t.tuts('1000'); await t.simpan(); await t.ada('Ada dua versi catatanmu'); await t.tekan('Pakai yang di perangkat ini'); const d = await t.tersimpan(1); assert.equal(d.txs.length, 18); await t.tanpaLembar()
+})
+uji('gagal menyimpan terlihat, lalu bisa dicoba lagi', { data: akun() }, async t => {
+  await t.ke('dompet'); t.akun.gagalSimpan = true; await t.tekan('Masuk'); await t.tuts('1000'); await t.simpan(); await t.ada('Belum tersimpan ke akun'); t.akun.gagalSimpan = false; await t.tekan('Coba lagi'); const d = await t.tersimpan(1); assert.equal(d.txs.length, 18); await t.ada('Tersimpan di akun')
+})
+uji('hapus semua catatan perlu ketikan RESET', { data: akun() }, async t => {
+  await t.ke('setting'); await t.tekan('Hapus semua catatan'); const b = t.L().getByRole('button', { name: 'Hapus semua catatan' }); assert.ok(await b.isDisabled()); await t.L().getByLabel('Ketik RESET untuk melanjutkan').fill('RESET'); await b.click(); const d = await t.tersimpan(1); assert.equal(d.txs.length, 0); await t.p.getByTestId('account-reset-success').waitFor()
+})
+uji('unduh cadangan, lalu pulihkan', { data: akun() }, async t => {
+  await t.ke('setting'); const [u] = await Promise.all([t.p.waitForEvent('download'), t.tekan('Unduh cadangan')]), isi = JSON.parse(await readFile(await u.path(), 'utf8')); assert.equal((isi.data || isi).txs.length, 17)
+  const f = join(await mkdtemp(join(tmpdir(), 'cad-')), 'cadangan.json'), b = structuredClone(isi); (b.data || b).name = 'Dari cadangan'; await writeFile(f, JSON.stringify(b)); await t.p.locator('input[type=file]').first().setInputFiles(f); await t.tekan('Pulihkan', t.L()); const d = await t.tersimpan(1); assert.equal(d.name, 'Dari cadangan'); assert.equal(d.txs.length, 17)
+})
+uji('ganti bahasa dan mata uang tampilan', { data: akun() }, async t => {
+  await t.ke('setting'); assert.equal(await t.p.locator('a[href*="wa.me"][target]').count(), 0, 'WhatsApp tidak boleh membuka tab baru'); await t.p.getByRole('radio', { name: 'English' }).click(); await t.ada('Settings'); assert.equal(await t.p.getByRole('button', { name: 'Sign out', exact: true }).count(), 1); await t.p.evaluate(() => { location.hash = 'home' }); await t.ada('Good morning, Uji')
+})
+uji('Oyen memakai AI server dan bisa mencatat', { data: akun(), ai: () => 'Uangmu aman bulan ini.' }, async t => {
+  await t.ke('home'); await t.p.getByRole('button', { name: /Dokter Keuangan|Tanya Oyen/ }).filter({ visible: true }).first().click(); const i = t.L().getByRole('textbox'); await i.fill('menurutmu bagaimana kondisiku secara umum?'); await i.press('Enter'); await t.ada('Uangmu aman bulan ini.'); assert.ok(t.akun.permintaan.some(r => r.jalur === '/api/ai/cloudflare'))
+})
+uji('PDF bulanan terunduh', { data: akun() }, async t => { await t.ke('laporan'); const [u] = await Promise.all([t.p.waitForEvent('download'), t.tekan('Unduh PDF')]); assert.equal((await readFile(await u.path())).subarray(0, 5).toString(), '%PDF-') })
+
+const kosong = () => ({ name: '', dompet: ['BCA', 'GoPay', 'Tunai'].map((nama, i) => ({ id: i + 1, nama, tipe: ['Bank', 'E-Wallet', 'Tunai'][i], saldo: '0' })), txs: [], budgets: [], utang: [], goals: [], asetTetap: [], recurring: [], amplop: [], habits: [] })
+uji('catatan lama belum ada di akun: pulihkan dari berkas cadangan', { data: kosong(), onboarded: false }, async t => {
+  await t.ke(''); await t.ada('Catatan lamamu belum ada di akun ini'); if (process.env.GAMBAR) await t.p.screenshot({ path: join(process.env.GAMBAR, 'pulih.png') })
+  const f = join(await mkdtemp(join(tmpdir(), 'cad-')), 'cadangan.json'); await writeFile(f, JSON.stringify(akun())); await t.p.locator('input[type=file]').first().setInputFiles(f); await t.ada('17 transaksi dan 3 dompet'); assert.equal(t.akun.simpan, 0); await t.tekan('Pulihkan ke akun ini'); const d = await t.tersimpan(1); assert.equal(d.txs.length, 17); await t.ada('Hari ini aman belanja')
+})
+uji('data yang tidak dikenal tampilan tetap utuh setelah menyimpan', { data: { ...akun(), kolomMasaDepan: { a: [1, 2] }, txs: akun().txs.map((x, i) => i ? x : { ...x, catatanLama: 'jangan hilang' }) } }, async t => {
+  const awal = structuredClone(t.akun.data); await t.ke('dompet'); await t.tekan('Masuk'); await t.tuts('1000'); await t.simpan(); const d = await t.tersimpan(1)
+  for (const k of Object.keys(awal)) if (!['txs', 'dompet'].includes(k)) assert.deepEqual(d[k], awal[k], k)
+  for (const { internalTransferPairId, internalTransferMatchedAt, ...x } of awal.txs) assert.deepEqual({ ...d.txs.find(y => y.id === x.id), ...x }, d.txs.find(y => y.id === x.id)); for (const x of awal.dompet) { const y = d.dompet.find(y => y.id === x.id); assert.deepEqual({ ...y, saldo: 0 }, { ...x, saldo: 0 }) }
+})
+
+uji('sapaan tanpa nama tidak menggantung', { data: akun({ name: '' }) }, async t => { await t.ke('home'); assert.equal(await t.p.locator('.salam').innerText(), 'Selamat pagi') })
+
+const orang = [['a', 'Rina', 'pending_review'], ['b', 'Bayu', 'approved'], ['c', 'Citra', 'rejected']].map(([k, n, s]) => ({ uid: k.repeat(24), displayName: n, email: n.toLowerCase() + '@example.invalid', approvalStatus: s, role: 'user', createdAt: '2026-12-20T03:00:00Z', lastLoginAt: '2026-12-26T03:00:00Z', authProvider: 'password', buyerEmail: '', orderId: 'ORD-' + k }))
+const kirim = [], admin = (j, { cara, jalur, cari, isi }) => {
+  if (cara === 'POST') kirim.push({ jalur, ...isi })
+  if (jalur.endsWith('/monitoring')) return cara === 'POST' ? j({ ok: true }) : j({ ok: true, services: { ai: true, telegram: true, firebase: true, backup: true }, serviceDetails: { latestBackupAt: '2026-12-27T01:00:00Z' }, summary: { last24Hours: 1, performance1Hour: 0, unresolved: 1 }, recent: [{ id: 'i1', category: 'incident', type: 'api_server_error', message: 'Contoh galat', createdAt: '2026-12-27T01:00:00Z', route: '/api/x', resolved: false }] })
+  if (cari.get('inspectUid')) return j({ ok: true, inspection: { uid: cari.get('inspectUid'), cloud: { dataPresent: true, dataShapeValid: true, transactionCount: 12, walletCount: 3, onboarded: true, updatedAt: '2026-12-26T03:00:00Z', version: 4 }, backups: [{ backupAt: '2026-12-25T03:00:00Z', transactionCount: 11, walletCount: 3 }] } })
+  if (cara === 'POST') { if (isi.approvalStatus) orang.find(o => o.uid === isi.uid).approvalStatus = isi.approvalStatus; return j({ ok: true, user: orang.find(o => o.uid === isi.uid) }) }
+  const st = cari.get('status'), a = orang.filter(o => !st || st === 'all' || o.approvalStatus === st), h = s => orang.filter(o => o.approvalStatus === s).length
+  return j({ ok: true, users: a, stats: { total: 3, pending_review: h('pending_review'), approved: h('approved'), rejected: h('rejected') }, pagination: { hasMore: false, nextCursor: null, pageSize: 8 } })
+}
+uji('admin: aktifkan, periksa data, ganti kata sandi, pantau error', { data: akun(), role: 'admin', admin }, async t => {
+  await t.ke('admin'); await t.ada('1 akun menunggu'); await t.p.locator('article').filter({ hasText: 'Rina' }).getByRole('button', { name: 'Aktifkan' }).click(); await t.ada('Semua akun sudah ditangani'); assert.equal(kirim.find(k => k.approvalStatus).approvalStatus, 'approved')
+  const b = t.p.locator('article').filter({ hasText: 'Bayu' }); await b.getByRole('button', { name: /Detail/ }).click(); await b.getByRole('button', { name: 'Periksa data akun' }).click(); await t.p.getByTestId('admin-data-inspection').getByText('12').first().waitFor()
+  if (process.env.FOTO) await t.p.screenshot({ path: process.env.FOTO, fullPage: true })
+  await b.getByRole('button', { name: 'Ganti kata sandi' }).click(); await t.L().getByLabel('Kata sandi baru').fill('SandiUji-12345'); await t.L().getByLabel('Ulangi kata sandi').fill('SandiUji-12345'); await t.simpan('Ganti kata sandi'); await t.tanpaLembar(); assert.ok(kirim.some(k => k.action === 'set_password' && k.newPassword === 'SandiUji-12345'))
+  await t.tekan('Tandai selesai'); await t.p.waitForTimeout(400); assert.ok(kirim.some(k => k.action === 'resolve_incident'))
+})
+uji('halaman admin tertutup untuk akun biasa', { data: akun() }, async t => { await t.ke('admin'); await t.ada('Akun yang sedang dipakai bukan akun admin.') })
+
+const saring = process.argv[2], antre = T.filter(t => !saring || t.nama.includes(saring)); let gagal = 0; const n = antre.length
+await Promise.all(Array.from({ length: 4 }, async () => { while (antre.length) { const t = antre.shift(), x = await m.buka(t.opsi)
+  x.p.setDefaultTimeout(6000)
+  try { await t.f(alat(x)); assert.deepEqual(x.galat, [], 'ada error di konsol'); assert.deepEqual(x.luar, [], 'ada permintaan ke luar'); console.log('LOLOS', t.nama) } catch (e) { gagal++; console.log('GAGAL', t.nama, '\n   ', String(e.message).slice(0, 420).replace(/\n/g, '\n    '), x.galat.slice(0, 2).join('\n')); if (process.env.GAMBAR) await x.p.screenshot({ path: join(process.env.GAMBAR, t.nama.replace(/[^\w ]/g, '') + '.png') }).catch(() => {}) }
+  await x.tutup() } }))
+await m.selesai(); console.log(`${n - gagal}/${n} lolos`); process.exit(gagal ? 1 : 0)

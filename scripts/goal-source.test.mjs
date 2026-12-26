@@ -28,14 +28,15 @@ const goalTimeline = buildGoalHistoryTimeline({
 });
 assert.deepEqual(goalTimeline.map(entry => entry.balanceAfter), [350000, 250000, 500000], "Saldo setelah aktivitas Goal harus konsisten");
 
-const appSource=fs.readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
-assert.match(appSource,/const gunakanGoalDana=/,"Goal harus menyediakan alur penggunaan dana");
-assert.match(appSource,/goalSpendId:currentGoal\.id/,"Transaksi penggunaan harus tertaut ke Goal");
-assert.match(appSource,/onGunakan=\{gunakanGoalDana\}/,"Kartu Goal harus menerima aksi penggunaan dana");
-assert.match(appSource,/Dompet tidak dipotong lagi/,"UI harus menjelaskan pencegahan debit ganda");
-assert.match(appSource,/Cash flow dan budget juga tidak terpengaruh/,"UI harus menjelaskan pemisahan dari budget");
-assert.match(appSource,/modal.type==="goalHistory"/,"Goal harus menyediakan modal riwayat saldo");
-assert.match(appSource,/onHistory={id=>setModal\(\{type:"goalHistory",goalId:id\}\)\}/,"Kartu Goal harus dapat membuka riwayatnya");
-assert.match(appSource,/tipe:"pengembalian_piutang"/,"Pengembalian piutang ke Goal harus punya tipe histori khusus");
+const { lakukan } = await import("../src/baru/pembukuan.js"), { akun, KINI } = await import("./data-uji.mjs");
+const jalan = (aksi, data = akun()) => lakukan(data, aksi, { kini: KINI, id: 9000000000001 });
+const pakai=jalan({type:"tx",tx:{tipe:"pakai",goal:11,jml:50000,ket:"Tiket",tgl:KINI}});
+assert.equal(pakai.error,undefined,"Goal harus menyediakan alur penggunaan dana");
+assert.equal(String(pakai.state.txs[0].goalSpendId),"11","Transaksi penggunaan harus tertaut ke Goal");
+assert.deepEqual(pakai.state.dompet,akun().dompet,"Dompet tidak dipotong lagi saat dana Goal dipakai");
+assert.deepEqual(pakai.state.budgets,akun().budgets,"Budget tidak terpengaruh pemakaian dana Goal");
+const kembali=jalan({type:"tx",tx:{tipe:"kembali",utang:42,goal:12,jml:150000,tgl:KINI}});
+assert.equal(kembali.error,undefined);
+assert.ok(kembali.state.goals.find(g=>g.id===12).history.some(r=>r.tipe==="pengembalian_piutang"),"Pengembalian piutang ke Goal harus punya tipe histori khusus");
 
 console.log("Goal source wallet tests passed.");

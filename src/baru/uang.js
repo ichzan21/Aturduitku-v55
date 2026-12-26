@@ -26,7 +26,7 @@ export const singkat = n => {
   if (a >= 1e9) return x(pendek(a / 1e9, 1) + S[2])
   if (a >= 1e6) return x(pendek(a / 1e6, a < 1e7 ? 2 : 1) + S[1])
   if (M.digit) return a >= 1e5 ? x(pendek(a / 1e3, 1) + S[0]) : a >= 1e3 ? x(angka(a, 0)) : rp(n)
-  return a >= 1e3 ? x(pendek(a / 1e3, 0) + S[0]) : x(pendek(a, 0))
+  return a >= 1e3 ? x(pendek(a / 1e3, 1) + S[0]) : x(pendek(a, 0))
 }
 export const persen = (n, d = 1) => { const t = n.toFixed(d); return (bhs === 'en' ? t : t.replace('.', ',')) + '%' }
 export const desimal = (n, d = 1) => bhs === 'en' ? n.toFixed(d) : n.toFixed(d).replace('.', ',')

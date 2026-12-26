@@ -1349,7 +1349,7 @@ export default function App(){
     .replace(/Lihat di menu \*\*Utang\*\* untuk pantau cicilan\./g, "Aku akan bantu ingatkan supaya ini tidak kelewat.")
     .replace(/Saldo amplop bertambah\./g, "Amplopnya sudah lebih siap dipakai sesuai rencana.");
 
-  const renderAiContent = (content) => polishAiMessage(content).split("\n").map((line, lineIdx, lines) => (
+  const renderAiContent = (content) => polishAiMessage(content).replace(/^[-*] +/gm,"• ").split("\n").map((line, lineIdx, lines) => (
     <React.Fragment key={lineIdx}>
       {line.split(/(\*\*[^*]+\*\*)/g).map((part, partIdx) => (
         part.startsWith("**") && part.endsWith("**")

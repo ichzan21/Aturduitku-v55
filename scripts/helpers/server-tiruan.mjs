@@ -34,11 +34,12 @@ export async function mulai() {
   const vite = await preview({ configFile: './vite.config.js', logLevel: 'error', build: { outDir }, preview: { port: 5200 + Math.floor(Math.random() * 700), host: '127.0.0.1' } })
   const alamat = `http://127.0.0.1:${vite.httpServer.address().port}`, browser = await chromium.launch({ channel: 'chrome' })
   // `akun` adalah isi server untuk satu pengguna. Diubah langsung dari tes untuk meniru perangkat lain.
-  const buka = async ({ data = null, onboarded = data !== null, status = 'approved', role = 'user', masuk = true, lebar = 1280, tinggi = 860, bahasa = 'id', hp = false, admin = null, ai = () => 'Halo dari server tiruan.', terverifikasi = true, tema = 'light', gagalMuat = false, sebelum } = {}) => {
+  const buka = async ({ data = null, onboarded = data !== null, status = 'approved', role = 'user', masuk = true, lebar = 1280, tinggi = 860, bahasa = 'id', hp = false, admin = null, ai = () => 'Halo dari server tiruan.', terverifikasi = true, tema = 'light', gagalMuat = false, kini = '2026-12-27T09:00:00+07:00', sebelum } = {}) => {
     const akun = { data, onboarded, status, role, version: data ? 3 : 0, updatedAt: data ? new Date().toISOString() : null, simpan: 0, gagalSimpan: false, gagalMuat, permintaan: [] }
     const ctx = await browser.newContext({ viewport: { width: lebar, height: tinggi }, hasTouch: hp, isMobile: hp, locale: 'id-ID', timezoneId: 'Asia/Jakarta', colorScheme: tema, serviceWorkers: 'block', acceptDownloads: true })
-    await ctx.addInitScript(({ masuk, bahasa, terverifikasi }) => { if (sessionStorage.uji) return; sessionStorage.uji = 1; localStorage.setItem('aturduitku_lang', bahasa); if (masuk) localStorage.setItem('uji_user', JSON.stringify({ uid: 'u1', email: 'uji@example.invalid', displayName: 'Uji', emailVerified: terverifikasi, sandi: 1 })) }, { masuk, bahasa, terverifikasi })
+    await ctx.addInitScript(({ masuk, bahasa, terverifikasi }) => { if (location.protocol === 'about:' || sessionStorage.uji) return; sessionStorage.uji = 1; localStorage.setItem('aturduitku_lang', bahasa); if (masuk) localStorage.setItem('uji_user', JSON.stringify({ uid: 'u1', email: 'uji@example.invalid', displayName: 'Uji', emailVerified: terverifikasi, sandi: 1 })) }, { masuk, bahasa, terverifikasi })
     if (sebelum) await ctx.addInitScript(sebelum)
+    await ctx.clock.install({ time: new Date(kini) })
     const p = await ctx.newPage(), galat = [], luar = []
     p.on('pageerror', e => galat.push(String(e.stack || e).slice(0, 700))); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) galat.push(m.text().slice(0, 700)) })
     const profil = () => ({ uid: 'u1', email: 'uji@example.invalid', displayName: 'Uji', approvalStatus: akun.status, role: akun.role }), awan = () => ({ ok: true, data: akun.data, version: akun.version, onboarded: akun.onboarded, updatedAt: akun.updatedAt, lastBackupAt: new Date().toISOString() })

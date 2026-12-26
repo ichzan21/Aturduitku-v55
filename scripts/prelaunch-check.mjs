@@ -51,17 +51,15 @@ for (const marker of ["DATA_CONFLICT", "currentVersion", "409"]) {
 }
 
 const appSource = readFileSync("src/App.jsx", "utf8");
-for (const marker of ["replaceTransactionInWallets", "resolveConflictWithCloud", "resolveConflictWithLocal", "scheduleUndo", "AdminMonitoringPanelLazy"]) {
+for (const marker of ["resolveConflictWithCloud", "resolveConflictWithLocal"]) {
   if (!appSource.includes(marker)) failures.push(`Alur integritas transaksi hilang: ${marker}`);
 }
 for (const removedSetter of ["setBln(", "setThn("]) {
   if (appSource.includes(removedSetter)) failures.push(`Setter state lama masih dipakai: ${removedSetter}`);
 }
-if (!appSource.includes("window.location.assign(href)")) {
-  failures.push("Fallback universal-link bantuan WhatsApp tidak ditemukan");
-}
-if (/href=\{support(?:Bug)?WhatsappHref\}\s+target="_blank"/.test(appSource)) {
-  failures.push("Tautan WhatsApp masih membuka tab baru dan dapat gagal di PWA/WebView");
+const viewSource = readdirSync("src/baru", { recursive:true }).map(String).filter(file => file.endsWith(".jsx")).map(file => [file, readFileSync(join("src/baru", file), "utf8")]);
+for (const [file, source] of viewSource) if (/href=(?:"https:\/\/wa\.me[^"]*"|\{[^}]*\.(?:wa|lapor)\})\s+target="_blank"/.test(source)) {
+  failures.push(`Tautan WhatsApp membuka tab baru dan dapat gagal di PWA/WebView: ${file}`);
 }
 
 function jsFiles(directory) {
