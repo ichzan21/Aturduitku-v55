@@ -1,0 +1,17 @@
+.pelari{display:inline-block;width:150px;line-height:0;transform:scaleX(var(--arah,1));--t:.52s}.pelari svg{width:100%;height:auto;overflow:visible}
+.pelari g{transform-box:view-box;transform-origin:0 0}.tubuh{transform-origin:150px 300px!important}.kpl{transform-origin:150px 170px!important}
+.ekor{transform:translate(112px,246px) rotate(0)}.kaki.jauh{transform:translate(128px,252px)}.kaki.kdekat{transform:translate(170px,252px)}.tangan.jauh{transform:translate(122px,194px) rotate(24deg)}.tangan.kdekat{transform:translate(183px,196px) rotate(-20deg)}.betis{transform:translateY(28px)}.lengan{transform:translateY(24px) rotate(-24deg)}.jauh .lengan{transform:translateY(24px) rotate(-20deg)}
+.pelari.diam .ekor{animation:ekor 2.4s infinite ease-in-out alternate}.pelari.diam .kpl{animation:angguk 2.8s infinite ease-in-out alternate}
+.pelari.lari .tubuh{animation:pantul calc(var(--t)/2) infinite ease-in-out alternate}.pelari.lari .kpl{animation:angguk calc(var(--t)/2) infinite ease-in-out alternate}.pelari.lari .ekor{animation:ekor var(--t) infinite ease-in-out alternate}
+.pelari.lari .kaki.kdekat{animation:kakiD var(--t) infinite linear}.pelari.lari .kaki.jauh{animation:kakiJ var(--t) infinite linear}.pelari.lari .betis{animation:betis var(--t) infinite linear}.pelari.lari .jauh .betis{animation-delay:calc(var(--t)/-2)}
+.pelari.lari .tangan.kdekat{animation:tanganD var(--t) infinite linear}.pelari.lari .tangan.jauh{animation:tanganJ var(--t) infinite linear}.pelari.lari .lengan{transform:translateY(24px) rotate(-88deg)}
+.pelari.loncat .tubuh{animation:lompatO .62s cubic-bezier(.3,.6,.5,1)}.pelari.loncat .kaki.kdekat{transform:translate(170px,252px) rotate(-38deg)}.pelari.loncat .kaki.jauh{transform:translate(128px,252px) rotate(34deg)}.pelari.loncat .betis{transform:translateY(28px) rotate(42deg)}.pelari.loncat .tangan.kdekat{transform:translate(183px,196px) rotate(-112deg)}.pelari.loncat .tangan.jauh{transform:translate(122px,194px) rotate(138deg)}
+@keyframes ekor{from{transform:translate(112px,246px) rotate(-9deg)}to{transform:translate(112px,246px) rotate(13deg)}}
+@keyframes angguk{from{transform:rotate(-1.5deg)}to{transform:translateY(3px) rotate(2.5deg)}}
+@keyframes pantul{from{transform:translateY(4px) rotate(7deg)}to{transform:translateY(-12px) rotate(9deg)}}
+@keyframes lompatO{40%{transform:translateY(-96px) rotate(-5deg)}}
+@keyframes kakiD{0%,100%{transform:translate(166px,250px) rotate(-52deg)}50%{transform:translate(158px,250px) rotate(46deg)}}
+@keyframes kakiJ{0%,100%{transform:translate(142px,250px) rotate(46deg)}50%{transform:translate(134px,250px) rotate(-52deg)}}
+@keyframes betis{0%,100%{transform:translateY(28px) rotate(18deg)}30%{transform:translateY(28px) rotate(6deg)}50%{transform:translateY(28px) rotate(34deg)}78%{transform:translateY(28px) rotate(92deg)}}
+@keyframes tanganD{0%,100%{transform:translate(181px,196px) rotate(52deg)}50%{transform:translate(181px,196px) rotate(-38deg)}}
+@keyframes tanganJ{0%,100%{transform:translate(124px,194px) rotate(-38deg)}50%{transform:translate(124px,194px) rotate(52deg)}}

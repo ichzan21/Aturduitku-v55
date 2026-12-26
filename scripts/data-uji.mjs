@@ -1,0 +1,52 @@
+// Akun uji dengan bentuk data yang dipakai aplikasi sekarang. Satu dari setiap jenis transaksi.
+export const KINI = '2026-12-27'
+export const akun = (ubah = {}) => ({
+  name: 'Uji', currency: 'IDR', bulan: 'Desember', tahun: '2026',
+  dompet: [
+    { id: 1, tipe: 'Bank', nama: 'BCA', norek: '4821', saldo: '5000000', icon: 'BANK' },
+    { id: 2, tipe: 'E-Wallet', nama: 'GoPay', norek: '', saldo: '300000', icon: 'PAY' },
+    { id: 1720000000003, tipe: 'Investasi', nama: 'RDN', norek: '', saldo: '1.000.000', icon: 'INV' }],
+  txs: [
+    { id: 101, tipe: 'pemasukan', tgl: '2026-12-01', ket: 'Gaji Desember', jml: '8000000', katId: 'Gaji', dompetId: '1' },
+    { id: 102, tipe: 'pengeluaran', tgl: '2026-12-02', ket: 'Kopi', displayName: 'Kopi pagi', jml: '25000', katId: '1', dompetId: '2' },
+    { id: 103, tipe: 'transfer', tgl: '2026-12-03', ket: 'Isi GoPay', jml: '100000', biaya: '1000', dompetId: 1, dompetTo: 2 },
+    { id: 104, tipe: 'tabungan', tgl: '2026-12-04', ket: 'Nabung Goal: Liburan', jml: '500000', dompetId: 1, goalId: 11, katId: 8 },
+    { id: 105, tipe: 'investasi', tgl: '2026-12-05', ket: 'Beli Aset: Emas', jml: '400000', dompetId: 1, asetId: 21, katId: 8 },
+    { id: 106, tipe: 'alokasi_amplop', tgl: '2026-12-06', ket: 'Isi Amplop: Makan', jml: '300000', dompetId: 1, amplopId: 31, katId: '' },
+    { id: 107, tipe: 'pengeluaran', tgl: '2026-12-07', ket: 'Bakso', jml: '40000', dompetId: 1, amplopId: 31, katId: 1 },
+    { id: 108, tipe: 'pengembalian_amplop', tgl: '2026-12-08', ket: 'Pengembalian Amplop: Makan', jml: '10000', dompetId: 1, amplopId: 31, envelopeReturn: true, katId: '' },
+    { id: 109, tipe: 'pengeluaran', tgl: '2026-12-09', ket: 'Gunakan Goal: Liburan - Tiket', jml: '150000', dompetId: 1, goalSpendId: 11, katId: 2 },
+    { id: 110, tipe: 'penyesuaian', tgl: '2026-12-10', ket: 'Cocokkan saldo: BCA', jml: '7000', adjustmentDelta: -7000, dompetId: 1 },
+    { id: 111, tipe: 'piutang_keluar', tgl: '2026-12-11', ket: 'Pinjamkan: Rani', jml: '200000', dompetId: 1, piutangId: 42 },
+    { id: 112, tipe: 'piutang_masuk', tgl: '2026-12-12', ket: 'Terima Piutang/Cicilan: Rani', jml: '50000', dompetId: 1, debtId: 42, piutangId: 42 },
+    { id: 113, tipe: 'pengeluaran', tgl: '2026-12-13', ket: 'Bayar Utang/Cicilan: Motor', jml: '100000', dompetId: 1, debtId: 41, katId: '' },
+    { id: 114, tipe: 'transfer_internal_keluar', tgl: '2026-12-14', ket: 'TRSF GOPAY', jml: '60000', dompetId: 1, importRef: 'BCA|1', internalTransferPairId: 'p1', internalTransferMatchedAt: '2026-12-26T00:00:00.000Z' },
+    { id: 115, tipe: 'transfer_internal_masuk', tgl: '2026-12-14', ket: 'Top up dari BCA', jml: '60000', dompetId: 2, importRef: 'GoPay|1', internalTransferPairId: 'p1', internalTransferMatchedAt: '2026-12-26T00:00:00.000Z' },
+    { id: 116, tipe: 'pengeluaran', tgl: '2026-11-20', ket: 'Sepatu', jml: '350000', dompetId: 1, katId: 5 },
+    { id: 117, tipe: 'pengeluaran', tgl: '2026-12-15', ket: 'Kado', jml: '80000', dompetId: 1, katId: '', customKat: 'Hadiah', budgetExcluded: true }],
+  utang: [
+    { id: 41, tipe: 'utang', nama: 'Motor', jml: '1000000', tempo: '2026-12-30', provider: 'Kredivo', ket: 'cicil', tgl: '2026-11-01', lunas: false, cicilan: [{ tgl: '2026-12-13', jml: '100000', txId: 113 }] },
+    { id: 42, tipe: 'piutang', nama: 'Rani', jml: '200000', tempo: '', provider: '', ket: '', tgl: '2026-12-11', lunas: false, sourceType: 'wallet', sourceId: '1', cicilan: [{ tgl: '2026-12-12', jml: '50000', txId: 112 }] },
+    { id: 43, tipe: 'piutangBisnis', nama: 'Toko', jml: '700000', tempo: '2027-01-10', provider: '', ket: '', tgl: '2026-12-01', lunas: false, sourceType: 'wallet', sourceId: 1, cicilan: [] },
+    { id: 44, tipe: 'utang', nama: 'Lama', jml: '90000', tempo: '2026-01-01', provider: '', tgl: '2025-12-01', lunas: true, cicilan: [] }],
+  budgets: [
+    { id: 1, kat: 'Makan & Minum', icon: 'FOOD', kelas: 'Kebutuhan', alokasi: '1000000', dompetId: '', sub: [] },
+    { id: 2, kat: 'Transportasi', icon: '🚗', kelas: 'Kebutuhan', alokasi: '500000', dompetId: '2', sub: [] },
+    { id: 3, kat: 'Tagihan & Utilitas', icon: 'BILL', kelas: 'Kebutuhan', alokasi: '100000', dompetId: '', sub: [{ nama: 'Listrik', emoji: '💡', alokasi: '200000', tempo: '20' }, { nama: 'Internet', emoji: '🌐', alokasi: '300000', tempo: null }] },
+    { id: 5, kat: 'Belanja', icon: 'SHOP', kelas: 'Keinginan', alokasi: '400000', dompetId: '', sub: [] },
+    { id: 8, kat: 'Investasi', icon: 'INV', kelas: 'Investasi', alokasi: '1000000', dompetId: '', sub: [] },
+    { id: 9, kat: 'Lainnya', icon: 'ETC', kelas: 'Kebutuhan', alokasi: '0', dompetId: '', sub: [] },
+    { id: 1720000000099, kat: 'Kucing', icon: '🐾', kelas: 'Keinginan', alokasi: '50000', dompetId: '', sub: [] }],
+  budgetStartDay: 1, budgetCursor: null, followPayday: false,
+  goals: [
+    { id: 11, nama: 'Liburan', target: '5000000', kumpul: '350000', deadline: '2027-06-01', icon: '✈️', dompetId: 1, selesai: false, history: [{ tgl: '2026-12-04', jml: '500000', dompetId: 1 }, { tgl: '2026-12-09', jml: '150000', tipe: 'penggunaan', ket: 'Tiket', txId: 109 }] },
+    { id: 12, nama: 'Bebas', target: '100000', kumpul: '0', deadline: '', icon: '⭐', dompetId: '', selesai: false, history: [] }],
+  asetTetap: [{ id: 21, nama: 'Emas', nilai: '900000', ket: 'antam' }],
+  targetDana: '30000000', prevPemasukan: '0', prevPengeluaran: '0',
+  recurring: [{ id: 51, nama: 'Musik', tipe: 'pengeluaran', jml: '55000', katId: 9, dompetId: 1, hari: '25', aktif: true }, { id: 52, nama: 'Gaji', tipe: 'pemasukan', jml: '8000000', katId: 'Gaji', dompetId: 1, hari: '1', aktif: true }],
+  processedRecurring: { '52_2026-12': true, '51_2026-11': true },
+  amplop: [{ id: 31, nama: 'Makan', icon: 'FOD', warna: '#8B5CF6', dompetId: 1, katId: 1, alokasi: '290000', terpakai: '40000' }],
+  habits: [{ id: 61, nama: 'Catat', icon: '🧾', target: '1x per hari', createdAt: '2026-12-01', active: true, doneDates: ['2026-12-26', '2026-12-27'] }],
+  googleEmail: '', dismissedAlerts: { k1: true },
+  ...ubah,
+})
