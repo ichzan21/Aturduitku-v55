@@ -7,8 +7,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
     <!-- PWA / Theme -->
-    <meta name="theme-color" content="#6D28D9" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#3B0764" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#1e1040" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#100c18" media="(prefers-color-scheme: dark)" />
     <meta
       name="description"
       content="Track expenses, plan a monthly budget, and work toward savings goals with AturDuitku. Ask Dokter Keuangan AI to review the money you record."
@@ -78,26 +78,20 @@
       }
       html {
         min-height: 100%;
-        background: #160522;
         -webkit-text-size-adjust: 100%;
         text-size-adjust: 100%;
       }
       body {
         min-height: 100vh;
         margin: 0;
-        background:
-          radial-gradient(circle at 50% 18%, rgba(124,58,237,.42), transparent 34%),
-          linear-gradient(135deg, #2E1065 0%, #160522 58%, #0B0612 100%);
-        color: #fff;
         font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       }
       #root {
         min-height: 100vh;
-        background:
-          radial-gradient(circle at 50% 18%, rgba(124,58,237,.42), transparent 34%),
-          linear-gradient(135deg, #2E1065 0%, #160522 58%, #0B0612 100%);
       }
       .boot-splash {
+        background: #1e1040;
+        color: #fff;
         min-height: 100vh;
         min-height: 100dvh;
         display: flex;
@@ -184,7 +178,7 @@
         var root = document.getElementById("root");
         var stillBooting = root && root.querySelector(".boot-splash");
         if (!stillBooting || document.documentElement.dataset.appReady === "1") return false;
-        root.innerHTML = '<div style="min-height:100vh;background:#1a0a2e;color:#fff;padding:24px;font-family:monospace">'
+        root.innerHTML = '<div style="min-height:100vh;background:#1e1040;color:#fff;padding:24px;font-family:monospace">'
           + '<h2 style="color:#f87171">AturDuitku belum dapat dibuka</h2>'
           + '<p style="color:#fca5a5;margin:8px 0">' + msg + "</p>"
           + '<p style="color:#888;font-size:12px">' + src + " line:" + line + "</p>"

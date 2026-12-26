@@ -1,7 +1,7 @@
 import { T } from './bahasa.js'
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BadgeCheck, Banknote, BookOpen, Bus, Car, ChevronLeft, ChevronRight, CreditCard, Delete, Film, Gift, HeartPulse, House, Landmark, Laptop, Mail, Pencil, PiggyBank, Plane, Receipt, Scale, Shapes, Shield, ShoppingBag, Smartphone, Sparkles, Star, Trash2, TrendingUp, Utensils, Wallet, X } from 'lucide-react'
-import { angka, bulan, dari, geserBulan, hariKe, hitung, iso, namaBulan, rp, singkat, geser, tempel, tgl, uangKini } from './uang.js'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BadgeCheck, Banknote, BookOpen, Bus, Car, ChevronLeft, ChevronRight, CreditCard, Delete, Film, Gift, HandCoins, HeartPulse, House, Landmark, Laptop, Mail, Pencil, PiggyBank, Plane, Receipt, Scale, Shapes, Shield, ShoppingBag, Smartphone, Sparkles, Star, Trash2, TrendingUp, Utensils, Wallet, X } from 'lucide-react'
+import { angka, bulan, dari, geserBulan, hariKe, hitung, iso, namaBulan, periodeKini, rp, singkat, geser, tempel, tgl, uangKini } from './uang.js'
 import { Geser } from './gerak.jsx'
 import cheer from './assets/mascot-cheer.webp'
 import guide from './assets/mascot-guide.webp'
@@ -15,7 +15,7 @@ export const IKON = { makan: Utensils, mobil: Car, tagihan: Receipt, sehat: Hear
 // Warna bidang tiap ikon kategori, sama di semua halaman.
 export const RONA = { makan: 'mango', mobil: 'sky', tagihan: 'lilac', sehat: 'coral', belanja: 'pink', hiburan: 'oren', buku: 'mint', investasi: 'mint', pesawat: 'sky', perisai: 'mint', laptop: 'lilac', dompet: 'oren', celengan: 'pink', rumah: 'mango', hadiah: 'coral', bus: 'sky', hp: 'lilac', bintang: 'mango' }
 export const rona = n => 'f-' + (RONA[n] || 'abu')
-export const Ikon = ({ n, size = 20 }) => { const I = IKON[n] || Shapes; return <I size={size} aria-hidden /> }
+export const Ikon = ({ n, size = 20 }) => { const I = IKON[n]; return I || !n || /^[\w-]+$/.test(n) ? ((I) => <I size={size} aria-hidden />)(I || Shapes) : <span className="emo" style={{ fontSize: size * .95 }} aria-hidden>{n}</span> }
 
 const logo = Object.fromEntries(Object.entries(import.meta.glob('./assets/logo/*.webp', { eager: true, import: 'default' })).map(([k, v]) => [k.split('/').pop().slice(0, -5), v]))
 export const MEREK = { bca: 'BCA', mandiri: 'Mandiri', bri: 'BRI', bni: 'BNI', bsi: 'BSI', 'bank-jago': 'Jago', seabank: 'SeaBank', jenius: 'Jenius', 'cimb-niaga': 'CIMB Niaga', gopay: 'GoPay', ovo: 'OVO', dana: 'DANA', shopeepay: 'ShopeePay', linkaja: 'LinkAja' }
@@ -50,14 +50,14 @@ export function Uang({ n, tanda, gema, ...p }) {
 }
 
 const sempit = () => matchMedia('(max-width:820px)').matches
-export function Sheet({ judul, onClose, children, lebar, aksi, kelas = "" }) {
+export function Sheet({ judul, onClose, children, lebar, aksi, kelas = "", kunci }) {
   const ref = useRef(), id = useId(), tarik = useRef(null)
   useEffect(() => { const d = ref.current, balik = document.activeElement; d.showModal(); document.documentElement.classList.add('kunci'); return () => { document.documentElement.classList.remove('kunci'); balik?.focus?.({ preventScroll: true }) } }, [])
-  const pergi = () => { const d = ref.current; if (diam() || !d) return onClose(); if (d.classList.contains('pergi')) return; d.classList.add('pergi'); setTimeout(onClose, 170) }
+  const pergi = () => { if (kunci) return; const d = ref.current; if (diam() || !d) return onClose(); if (d.classList.contains('pergi')) return; d.classList.add('pergi'); setTimeout(onClose, 170) }
   // Di HP, lembar bisa ditarik ke bawah lewat kepalanya untuk menutup.
-  const kepala = { onPointerDown: e => { if (sempit() && !e.target.closest('button')) { tarik.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId) } }, onPointerMove: e => { if (tarik.current != null) { ref.current.style.translate = `0 ${Math.max(0, e.clientY - tarik.current)}px`; ref.current.style.transition = 'none' } }, onPointerUp: e => { if (tarik.current == null) return; const y = e.clientY - tarik.current; tarik.current = null; ref.current.style.transition = ''; if (y > 90) pergi(); else ref.current.style.translate = '' }, onPointerCancel: () => { tarik.current = null; ref.current.style.translate = '' } }
+  const kepala = { onPointerDown: e => { if (!kunci && sempit() && !e.target.closest('button')) { tarik.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId) } }, onPointerMove: e => { if (tarik.current != null) { ref.current.style.translate = `0 ${Math.max(0, e.clientY - tarik.current)}px`; ref.current.style.transition = 'none' } }, onPointerUp: e => { if (tarik.current == null) return; const y = e.clientY - tarik.current; tarik.current = null; ref.current.style.transition = ''; if (y > 90) pergi(); else ref.current.style.translate = '' }, onPointerCancel: () => { tarik.current = null; ref.current.style.translate = '' } }
   return <dialog ref={ref} className={"sheet " + kelas} aria-labelledby={id} style={lebar ? { '--lebar': lebar + 'px' } : null} onCancel={e => { e.preventDefault(); pergi() }} onMouseDown={e => e.target === ref.current && pergi()}>
-    <div className="isi"><header {...kepala}><h2 id={id}>{judul}</h2><button type="button" className="bulat" aria-label={T`Tutup`} onClick={pergi}><X size={20} /></button></header>
+    <div className="isi"><header {...kepala}><h2 id={id}>{judul}</h2>{!kunci && <button type="button" className="bulat" aria-label={T`Tutup`} onClick={pergi}><X size={20} /></button>}</header>
       <div className="badan">{children}</div>{aksi && <footer>{aksi}</footer>}</div>
   </dialog>
 }
@@ -110,32 +110,38 @@ export function Kalender({ nilai, onPilih, maks }) {
     <div className="hari">{[0, 1, 2, 3, 4, 5, 6].map(i => hariKe(i).slice(0, 3)).map(h => <small key={h}>{h}</small>)}{Array.from({ length: awal }, (_, i) => <i key={'k' + i} />)}
       {Array.from({ length: n }, (_, i) => { const d = `${ym}-${String(i + 1).padStart(2, '0')}`; return <button type="button" key={d} disabled={maks && d > maks} aria-label={tgl(d, true)} aria-pressed={d === nilai} className={d === iso() ? 'kini' : ''} onClick={() => onPilih(d)}>{i + 1}</button> })}</div></div>
 }
-export function Tanggal({ nilai, onUbah, tempo }) {
+export function Tanggal({ nilai, onUbah, tempo, kosong }) {
   const [buka, setBuka] = useState(false), k = iso()
   const cepat = tempo ? [[geser(k, 7), T`7 hari lagi`], [geser(k, 30), T`30 hari lagi`]] : [[k, T`Hari ini`], [geser(k, -1), T`Kemarin`]]
   const lain = !cepat.some(c => c[0] === nilai)
-  return <><div className="chips">{cepat.map(([v, t]) => <Chip key={v} aktif={v === nilai} onClick={() => { onUbah(v); setBuka(false) }}>{t}</Chip>)}<Chip aktif={lain && nilai} aria-expanded={buka} onClick={() => setBuka(!buka)}>{lain && nilai ? `${dari(nilai).getDate()} ${bulan(dari(nilai).getMonth())} ${dari(nilai).getFullYear()}` : T`Tanggal lain`}</Chip></div>
+  return <><div className="chips">{kosong && <Chip aktif={!nilai} onClick={() => { onUbah(''); setBuka(false) }}>{kosong}</Chip>}{cepat.map(([v, t]) => <Chip key={v} aktif={v === nilai} onClick={() => { onUbah(v); setBuka(false) }}>{t}</Chip>)}<Chip aktif={lain && nilai} aria-expanded={buka} onClick={() => setBuka(!buka)}>{lain && nilai ? `${dari(nilai).getDate()} ${bulan(dari(nilai).getMonth())} ${dari(nilai).getFullYear()}` : T`Tanggal lain`}</Chip></div>
     {buka && <Kalender nilai={nilai} maks={tempo ? null : k} onPilih={v => { onUbah(v); setBuka(false) }} />}</>
 }
-export const PilihDompet = ({ nilai, onUbah, kecuali, label = T`Dompet` }) => { const { s } = useApp(), { u } = useUang(); return <div className="chips" role="group" aria-label={label}>{s.dompet.filter(d => d.id !== kecuali).map(d => <Chip key={d.id} aktif={d.id === nilai} onClick={() => onUbah(d.id)}><Logo d={d} size={24} />{d.nama}<small>{u(d.saldo)}</small></Chip>)}</div> }
+export const PilihDompet = ({ nilai, onUbah, kecuali, label = T`Dompet` }) => { const { s, buka } = useApp(), { u } = useUang(); return <div className="chips" role="group" aria-label={label}>{!s.dompet.length && <Chip onClick={() => buka('dompet')}>{T`Tambah dompet dulu`}</Chip>}{s.dompet.filter(d => d.id !== kecuali).map(d => <Chip key={d.id} aktif={d.id === nilai} onClick={() => onUbah(d.id)}><Logo d={d} size={24} />{d.nama}<small>{u(d.saldo)}</small></Chip>)}</div> }
 export const PilihIkon = ({ nilai, onUbah }) => <div className="ikons">{Object.keys(IKON).map(k => <button type="button" key={k} aria-label={T`Ikon ` + k} aria-pressed={k === nilai} onClick={() => onUbah(k)}><Ikon n={k} /></button>)}</div>
 
-const TIPE = { in: ArrowDownLeft, tf: ArrowLeftRight, nabung: PiggyBank, cair: PiggyBank, isi: Mail, balik: Mail, koreksi: Scale }
+// Nilai <select> selalu tulisan, sedangkan id di data bisa angka. Dicari lagi supaya jenisnya tetap sama.
+export const pilihId = (a, v) => a.find(x => String(x.id) === String(v))?.id ?? null
+
+const TIPE = { in: ArrowDownLeft, tf: ArrowLeftRight, tik: ArrowLeftRight, tim: ArrowLeftRight, nabung: PiggyBank, inves: TrendingUp, pakai: PiggyBank, isi: Mail, balik: Mail, koreksi: Scale, pinjam: HandCoins, kembali: HandCoins, kembaligoal: HandCoins }
+export const arahTx = t => ['in', 'kembali'].includes(t.tipe) || (t.tipe === 'koreksi' && t.jml > 0) ? 'in' : ['out', 'koreksi', 'pinjam', 'inves'].includes(t.tipe) ? 'out' : 'pindah'
+// Nama kategori sebuah transaksi. Kategori budget diambil dari bulan transaksinya, karena tiap bulan bisa berbeda.
+export const kategoriTx = (s, t) => { const k = t.kat == null ? null : s.kat.find(x => x.id === t.kat) || s.katUntuk?.(periodeKini(s.set.mulai, t.tgl)).find(x => x.id === t.kat); return { ikon: k?.ikon, nama: k && (!t.namaKat || t.namaKat === k.nama) ? T(k.nama) : t.namaKat ? T(t.namaKat) : t.utang ? T`Bayar utang` : T`Di luar budget` } }
 export const rinci = (s, t) => {
-  const d = s.dompet.find(x => x.id === t.dompet)?.nama || T`Dompet terhapus`, k = s.kat.find(x => x.id === t.kat)
+  const d = s.dompet.find(x => x.id === t.dompet)?.nama || T`Dompet terhapus`, k = kategoriTx(s, t)
   const a = s.amplop.find(x => x.id === t.amplop)?.nama || T`Amplop`, g = s.goals.find(x => x.id === t.goal)?.nama || T`Goal`
-  return { ikon: k?.ikon, sub: { in: T`Masuk ke ${d}`, out: `${t.amplop ? T`Amplop ${a}` : d}, ${k?.nama || T`Lainnya`}`, tf: T`${d} ke ${s.dompet.find(x => x.id === t.ke)?.nama || T`dompet terhapus`}`, nabung: T`${d} ke ${g}`, cair: T`${g} ke ${d}`, isi: T`${d} ke amplop ${a}`, balik: T`Amplop ${a} ke ${d}`, koreksi: T`Penyesuaian saldo ${d}` }[t.tipe] }
+  return { ikon: k.ikon, sub: { in: t.namaKat ? `${d}, ${T(t.namaKat)}` : T`Masuk ke ${d}`, out: `${t.amplop ? T`Amplop ${a}` : d}, ${t.sub || k.nama}`, tf: `${T`${d} ke ${s.dompet.find(x => x.id === t.ke)?.nama || T`dompet terhapus`}`}${t.biaya && !s.set.sembunyi ? T`, biaya ${rp(t.biaya)}` : ''}`, nabung: T`${d} ke ${g}`, pakai: T`Dana goal ${g}`, inves: T`${d}, investasi`, isi: T`${d} ke amplop ${a}`, balik: T`Amplop ${a} ke ${d}`, koreksi: T`Penyesuaian saldo ${d}`, pinjam: T`Dipinjamkan dari ${d}`, kembali: T`Kembali ke ${d}`, kembaligoal: T`Kembali ke ${g}`, tik: T`Keluar dari ${d}, transfer sendiri`, tim: T`Masuk ke ${d}, transfer sendiri` }[t.tipe] || d }
 }
 export function Baris({ t, tanggal }) {
   const { s, buka, tanya, act } = useApp(), { U, D } = useUang(), r = rinci(s, t), I = TIPE[t.tipe] || ArrowUpRight, [x, setX] = useState(0), tarik = useRef(null), telan = useRef(false), ref = useRef()
-  const arah = t.tipe === 'in' || (t.tipe === 'koreksi' && t.jml > 0) ? 'in' : t.tipe === 'out' || t.tipe === 'koreksi' ? 'out' : 'pindah', L = 152
+  const arah = arahTx(t), L = t.kunci ? 76 : 152
   // Baris yang terbuka menutup sendiri saat pengguna menyentuh tempat lain.
   useEffect(() => { if (x !== -L) return; const f = e => ref.current?.contains(e.target) || setX(0); addEventListener('pointerdown', f, true); return () => removeEventListener('pointerdown', f, true) }, [x])
   const usap = { onPointerDown: e => { telan.current = false; if (e.pointerType !== 'mouse') tarik.current = { x: e.clientX, y: e.clientY, dasar: x } },
     onPointerMove: e => { const g = tarik.current; if (!g) return; const dx = e.clientX - g.x; if (!g.jalan) { if (Math.abs(dx) < 9 || Math.abs(dx) < Math.abs(e.clientY - g.y)) return; g.jalan = true; telan.current = true; e.currentTarget.setPointerCapture(e.pointerId) } setX(Math.max(-L, Math.min(0, g.dasar + dx))) },
     onPointerUp: () => { if (tarik.current?.jalan) setX(v => v < -L / 2.4 ? -L : 0); tarik.current = null }, onPointerCancel: () => { if (tarik.current?.jalan) setX(0); tarik.current = null } }
   const hapus = () => tanya({ judul: T`Hapus ${t.ket || T`Tanpa nama`}?`, isi: T`${U(Math.abs(t.jml))} dikembalikan ke posisi semula. Kamu masih bisa mengurungkannya sesaat setelah dihapus.`, ya: T`Hapus`, aksi: () => act({ type: 'hapus', id: t.id }, T`${t.ket || T`Tanpa nama`} dihapus`) })
-  return <div className={'usap' + (x ? ' buka' : '')} ref={ref}>{x < 0 && <div><button type="button" onClick={() => buka('tx', { edit: t })}><Pencil size={18} aria-hidden />{T`Ubah`}</button><button type="button" className="hps" onClick={hapus}><Trash2 size={18} aria-hidden />{T`Hapus`}</button></div>}
+  return <div className={'usap' + (x ? ' buka' : '')} ref={ref}>{x < 0 && <div><button type="button" onClick={() => buka('tx', { edit: t })}><Pencil size={18} aria-hidden />{t.ubah === false ? T`Lihat` : T`Ubah`}</button>{!t.kunci && <button type="button" className="hps" onClick={hapus}><Trash2 size={18} aria-hidden />{T`Hapus`}</button>}</div>}
     <button type="button" className={'trx ' + arah} style={x ? { transform: `translateX(${x}px)`, transition: tarik.current ? 'none' : undefined } : undefined} {...usap} onClick={() => { if (telan.current) return void (telan.current = false); x ? setX(0) : buka('tx', { edit: t }) }}><span className={'ik ' + (t.tipe === 'out' && r.ikon ? rona(r.ikon) : arah === 'in' ? 'f-mint' : 'f-abu')}>{t.tipe === 'out' && r.ikon ? <Ikon n={r.ikon} /> : <I size={20} aria-hidden />}</span><span className="nm"><b>{t.ket || T`Tanpa nama`}</b><small>{tanggal && tgl(t.tgl) + ' · '}{r.sub}</small></span><b className="jm">{arah === 'in' ? '+' : arah === 'out' ? '−' : ''}{D(Math.abs(t.jml))}</b></button></div>
 }
 

@@ -1,6 +1,6 @@
 // Yang ditemukan Oyen dari catatan pengguna. Semuanya dihitung di perangkat, tanpa server.
 import { T } from './bahasa.js'
-import { jumlah } from './buku.js'
+import { jumlah, menurutTempo, terbuka } from './buku.js'
 import { bulat, dari, geser, hariKe, iso, selisih, tglKecil, uangKini } from './uang.js'
 
 const naikTurun = (a, b) => b ? Math.round((a - b) / b * 100) : null
@@ -13,16 +13,16 @@ export const mingguan = (s, id, kini = iso()) => {
 // Temuan berurutan dari yang paling mendesak. `u` memformat nominal dan ikut menyembunyikannya.
 export const temuan = (s, r, h, u, kini = iso()) => {
   const out = [], tambah = (id, gaya, isi, aksi) => out.push({ id, gaya, isi, aksi })
-  const kat = r.kat.filter(k => k.alokasi).sort((a, b) => b.pakai / b.alokasi - a.pakai / a.alokasi), minggu = s.kat.map(k => ({ k, ...mingguan(s, k.id, kini) })).filter(x => x.persen != null)
+  const kat = r.kat.filter(k => k.alokasi).sort((a, b) => b.pakai / b.alokasi - a.pakai / a.alokasi), minggu = r.kat.map(k => ({ k, ...mingguan(s, k.id, kini) })).filter(x => x.persen != null)
   if (kat[0]?.pakai > kat[0]?.alokasi) tambah('lewat', 'think', T`Budget ${kat[0].nama} sudah lewat ${u(kat[0].pakai - kat[0].alokasi)}. Mau lihat penyebabnya?`, { lembar: 'analisis', isi: { id: kat[0].id } })
-  const tagih = s.utang.filter(x => x.jenis !== 'piutang' && x.jml > x.bayar).sort((a, b) => a.tempo.localeCompare(b.tempo))[0]
+  const tagih = menurutTempo(terbuka(s)).find(x => x.jenis === 'utang' && x.tempo)
   if (tagih && selisih(kini, tagih.tempo) <= 3) tambah('tagih', 'guide', T`${tagih.nama} jatuh tempo ${selisih(kini, tagih.tempo) < 0 ? T`sudah lewat` : tglKecil(tagih.tempo)}. Siapkan ${u(tagih.jml - tagih.bayar)}.`, { hal: 'utang' })
   if (r.alokasi && r.aman < 0) tambah('jatah', 'think', T`Hari ini lewat ${u(-r.aman)} dari jatah. Besok jatahnya menyesuaikan.`, { hal: 'budget' })
   const hampir = kat.find(k => k.pakai <= k.alokasi && k.pakai / k.alokasi >= .8)
   if (hampir) tambah('hampir', 'guide', T`Budget ${hampir.nama} tinggal ${u(hampir.alokasi - hampir.pakai)} untuk ${r.hariSisa} hari.`, { lembar: 'analisis', isi: { id: hampir.id } })
   const naik = minggu.filter(x => x.persen >= 20 && x.beda >= uangKini().unit * 2).sort((a, b) => b.beda - a.beda)[0], turun = minggu.filter(x => x.persen <= -20 && -x.beda >= uangKini().unit * 2).sort((a, b) => a.beda - b.beda)[0]
   if (naik) tambah('naik', 'think', T`Pengeluaran ${naik.k.nama} naik ${naik.persen}% dibanding minggu lalu. Mau lihat transaksi penyebabnya?`, { lembar: 'analisis', isi: { id: naik.k.id } })
-  const capai = s.goals.find(g => g.kumpul >= g.target), dekat = s.goals.filter(g => g.kumpul < g.target && g.kumpul / g.target >= .75).sort((a, b) => b.kumpul / b.target - a.kumpul / a.target)[0]
+  const capai = s.goals.find(g => g.target > 0 && !g.selesai && g.kumpul >= g.target), dekat = s.goals.filter(g => g.kumpul < g.target && g.kumpul / g.target >= .75).sort((a, b) => b.kumpul / b.target - a.kumpul / a.target)[0]
   if (capai) tambah('capai', 'cheer', T`${capai.nama} sudah tercapai. Dananya siap dipakai!`, { hal: 'goals' })
   if (turun) tambah('turun', 'cheer', T`Hebat, pengeluaran ${turun.k.nama} turun ${-turun.persen}% dibanding minggu lalu.`, { lembar: 'analisis', isi: { id: turun.k.id } })
   if (dekat) tambah('dekat', 'save', T`${dekat.nama} sudah ${Math.floor(dekat.kumpul / dekat.target * 100)}%. Kurang ${u(dekat.target - dekat.kumpul)} lagi.`, { hal: 'goals' })

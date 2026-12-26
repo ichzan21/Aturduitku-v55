@@ -1,5 +1,5 @@
 // Buku kas: setiap perpindahan uang adalah satu transaksi yang bisa diterapkan (+1) atau dibalik (−1).
-import { bulat, desimal, dari, geser, geserBulan, iso, periode, periodeKini, persen, selisih, turun } from './uang.js'
+import { baca, bulat, desimal, dari, geser, geserBulan, iso, periode, periodeKini, persen, selisih, turun } from './uang.js'
 import { T } from './bahasa.js'
 
 const ubah = (arr, id, fn) => arr.map(x => x.id === id ? { ...x, ...fn(x) } : x)
@@ -47,6 +47,11 @@ export const periksa = (s, t) => {
   return null
 }
 
+// baca() di uang.js menebak kategori dengan nomor 1 sampai 9. Di sini nomornya diterjemahkan ke kategori milik akun.
+export const NAMA_KAT = { 1: 'Makan & Minum', 2: 'Transportasi', 3: 'Tagihan & Utilitas', 4: 'Kesehatan', 5: 'Belanja', 6: 'Hiburan', 7: 'Pendidikan', 8: 'Investasi', 9: 'Lainnya' }
+export const katKe = (s, nama) => s.peta[nama] ?? s.peta.Lainnya ?? null
+export const tebak = (s, teks, hari) => { const b = baca(teks, s.dompet, s.aktif, hari); return b.kat == null ? b : { ...b, kat: katKe(s, NAMA_KAT[b.kat]) } }
+
 export const nilaiPada = (x, tgl) => { const r = [...(x.riwayat || [])].sort((a, b) => a.tgl.localeCompare(b.tgl)); return (r.filter(y => y.tgl <= tgl).at(-1) || r[0] || x).nilai }
 // Posisi di akhir hari `b`: transaksi sesudahnya dibatalkan dari yang terbaru.
 export const posisiAkhir = (s, b) => urut(s.tx).filter(t => t.tgl > b).reduce((x, t) => terap(x, t, -1), { ...s, tx: s.tx.filter(t => t.tgl <= b) })
@@ -64,8 +69,14 @@ export const rekap = (tx, a, b) => {
   const masuk = p('in'), keluar = p('out'), nabung = bulat(p('nabung') + p('inves'))
   return { tx: r, masuk, keluar, nabung, bersih: bulat(masuk - keluar - nabung) }
 }
+// Kategori yang dipakai sekumpulan transaksi. Yang sudah dihapus dari budget bulan ini diambil dari bulan transaksinya, supaya laporan lama tetap utuh.
+export const katSemua = (s, tx) => {
+  const a = [...s.kat], ada = new Set(a.map(k => k.id))
+  for (const t of tx) if (t.kat != null && !ada.has(t.kat)) { const k = s.katUntuk?.(periodeKini(s.set.mulai, t.tgl)).find(k => k.id === t.kat); if (k) { ada.add(k.id); a.push({ ...k, alokasi: 0 }) } }
+  return a
+}
 const KE_BUDGET = ['out', 'nabung', 'inves']
-export const perKat = (s, tx, kat = s.kat) => kat.map(k => ({ ...k, pakai: jumlah(tx.filter(t => KE_BUDGET.includes(t.tipe) && t.kat === k.id)) }))
+export const perKat = (s, tx, kat = s.kat) => kat.map(k => ({ ...k, nama: T(k.nama), pakai: jumlah(tx.filter(t => KE_BUDGET.includes(t.tipe) && t.kat === k.id)) }))
 // Yang keluar tanpa kategori budget: tetap masuk laporan, tidak mengurangi jatah.
 export const luarBudget = tx => tx.filter(t => KE_BUDGET.includes(t.tipe) && t.kat == null)
 export const label = n => n >= 80 ? T`Sangat baik` : n >= 60 ? T`Baik` : n >= 40 ? T`Cukup` : T`Perlu perhatian`
@@ -125,3 +136,6 @@ export const kabar = (s, r, k = iso()) => {
   if (h.length) out.push({ id: 'h' + k, ke: 'habit', judul: T`Quest hari ini belum selesai`, isi: [T`${h.length} tersisa`] })
   return out.filter(x => !s.tepis.includes(x.id))
 }
+// Sisa waktu sebuah tagihan dalam kata. Tanpa tempo berarti memang tidak punya batas waktu.
+export const sisaWaktu = (tempo, k = iso()) => { if (!tempo) return T`Tanpa jatuh tempo`; const n = selisih(k, tempo); return n < 0 ? T`Terlambat ${-n} hari` : n ? T`${n} hari lagi` : T`Jatuh tempo hari ini` }
+export const porsi = (a, b) => b > 0 ? Math.max(0, a / b * 100) : a > 0 ? 100 : 0

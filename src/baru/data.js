@@ -37,10 +37,8 @@ export const urutHome = s => { const a = Object.keys(BAGIAN), p = (s.set.urut ||
 export const MODE = { belanja: ['home', 'transaksi', 'budget', 'laporan', 'setting'], kas: ['home', 'dompet', 'transaksi', 'budget', 'goals', 'utang', 'laporan', 'setting'] }
 // Menu yang dipakai pengguna. Home dan Setting selalu ada. Kosong berarti semuanya tampil.
 export const menuDipakai = s => s.set.menu || (s.set.simpel ? MODE.belanja : null)
-// Admin hanya untuk email ini. Di versi yang tersambung server, izinnya harus tetap diperiksa server.
-const ADMIN = ['ichzan24@gmail.com']
-export const rapiEmail = e => String(e || '').trim().toLowerCase()
-export const adminkah = s => ADMIN.includes(rapiEmail(s.set.email))
+// Izin admin datang dari server lewat profil akun, bukan dari email yang ditulis di tampilan.
+export const adminkah = s => !!s.set.admin
 export const tampak = (s, k) => k === 'admin' ? adminkah(s) : k === 'home' || k === 'setting' || !menuDipakai(s) || menuDipakai(s).includes(k)
 
 // Nama bawaan dalam dua bahasa. Hanya nama kategori dan isi contoh (id di bawah 1000) yang masih sama persis yang ikut berganti bahasa.

@@ -87,6 +87,6 @@ export function keBaru(asli, ui = {}, kini = iso()) {
     aset: (o.asetTetap || []).map(a => ({ id: a.id, nama: String(a.nama || ''), nilai: N(a.nilai), ket: String(a.ket || ''), riwayat: riwayatAset(a, txs, kini) })),
     rutin: (o.recurring || []).map(x => ({ id: x.id, nama: String(x.nama || ''), tipe: x.tipe === 'pemasukan' ? 'in' : 'out', jml: N(x.jml), dompet: D(x.dompetId), kat: x.tipe === 'pemasukan' ? null : kat.find(k => sameId(k.id, x.katId))?.id ?? null, masuk: x.tipe === 'pemasukan' && typeof x.katId === 'string' ? x.katId : '', hari: Math.max(1, Math.min(31, Number(x.hari) || 1)), aktif: !!x.aktif, akhir: mulaiRutin(x.id) })),
     tutup: Array.isArray(o.tutup) ? o.tutup : [], cek: Array.isArray(o.cek) ? o.cek : [], tepis: Object.keys(o.dismissedAlerts || {}),
-    set: { tema: ui.tema || 'auto', sembunyi: !!ui.sembunyi, bahasa: ui.bahasa === 'en' ? 'en' : 'id', email: ui.email || '', simpel: !!ui.simpel, mulai: h, darurat: N(o.targetDana), uang: normalizeCurrency(o.currency), urut: milik.urut || null, menu: milik.menu || null },
+    set: { tema: ui.tema || 'auto', sembunyi: !!ui.sembunyi, bahasa: ui.bahasa === 'en' ? 'en' : 'id', email: ui.email || '', admin: !!ui.admin, simpel: !!ui.simpel, mulai: h, darurat: N(o.targetDana), uang: normalizeCurrency(o.currency), urut: milik.urut || null, menu: milik.menu || null },
   }
 }

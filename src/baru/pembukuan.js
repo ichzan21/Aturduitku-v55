@@ -243,7 +243,8 @@ function impor(o, a, id, kini) {
   const baru = !ada && createWallet ? { ...createWallet, id, icon: IKON_DOMPET[createWallet.tipe] || 'PAY' } : null, target = ada || baru || tolak(T`Pilih dompet dulu.`), semua = baru ? [...o.dompet, baru] : o.dompet
   const baris = a.baris.map((b, i) => normalizeIncomeTransaction({ subKat: '', biaya: '0', ...b, id: id + 1 + i, dompetId: target.id, ...waktu(tanggal(b.tgl, kini)) }))
   const x = reconcileImportedStatement(o.txs, semua, baris, target.id, a.opsi), p = pairImportedInternalTransfers(x.transactions, x.wallets)
-  return { state: { ...o, txs: p.transactions, dompet: x.wallets }, info: { masuk: x.importedCount, diganti: x.replacedCount, pasangan: p.newPairCount, dompet: target.id } }
+  const n = { ...o, txs: p.transactions, dompet: x.wallets }, k = a.opsi.patokan, akhir = k ? cocokkan(n, target.id, k.nilai, k.tgl, kini, id + a.baris.length + 1) : n
+  return { state: akhir, info: { masuk: x.importedCount, diganti: x.replacedCount, pasangan: p.newPairCount, dompet: target.id, koreksi: roundMoney(N(findWallet(akhir.dompet, target.id).saldo) - N(findWallet(n.dompet, target.id).saldo)) } }
 }
 
 function jalankan(o, a, id, kini) {

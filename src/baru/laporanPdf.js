@@ -6,15 +6,15 @@ import { bulat, dari, desimal, geser, iso, namaBulan, periode, persen, rp, singk
 
 const C = { ungu: [91, 33, 182], unguTua: [63, 22, 130], unguMuda: [237, 233, 254], unguLatar: [245, 243, 255], hijau: [5, 150, 105], hijauMuda: [209, 250, 229], merah: [220, 38, 38], merahMuda: [254, 226, 226], kuning: [180, 83, 9], biru: [37, 99, 235], gelap: [17, 24, 39], abu: [107, 114, 128], garis: [229, 231, 235], abuMuda: [249, 250, 251], putih: [255, 255, 255], lila: [200, 180, 255] }
 const WARNA = [[245, 158, 11], [59, 130, 246], [239, 68, 68], [16, 185, 129], [139, 92, 246], [236, 72, 153], [6, 182, 212], [107, 114, 128], [245, 101, 101]]
-const TANDA = { in: '[+]', out: '[-]', tf: '[T]', nabung: '[S]', cair: '[G]', isi: '[A]', balik: '[R]', koreksi: '[K]' }
-const NAMA = { tf: 'Transfer', nabung: 'Nabung goal', cair: 'Pakai dana goal', isi: 'Isi amplop', balik: 'Kembali dari amplop', koreksi: 'Koreksi' }
+const TANDA = { in: '[+]', out: '[-]', tf: '[T]', nabung: '[S]', inves: '[I]', pakai: '[G]', isi: '[A]', balik: '[R]', koreksi: '[K]', pinjam: '[P]', kembali: '[P]', kembaligoal: '[P]', tik: '[T]', tim: '[T]' }
+const NAMA = { tf: 'Transfer', nabung: 'Nabung goal', inves: 'Investasi', pakai: 'Pakai dana goal', isi: 'Isi amplop', balik: 'Kembali dari amplop', koreksi: 'Koreksi', pinjam: 'Dipinjamkan', kembali: 'Piutang kembali', kembaligoal: 'Piutang masuk goal', tik: 'Transfer sendiri', tim: 'Transfer sendiri', lain: 'Lainnya' }
 const L = 14, LEBAR = 182, KANAN = 196, BAWAH = 283
 const pct = (v, t) => persen(t ? v / t * 100 : 0)
 // Puncak sumbu yang seperempatnya tetap angka bulat.
 const puncak = m => { const k = 10 ** Math.floor(Math.log10(m)); return [1, 2, 4, 6, 8, 10].find(n => n * k >= m) * k }
 
 export function dataBulanan(asli, ym) {
-  const [a, b] = periode(ym, 1), kini = iso(), p = posisiAkhir(asli, b), s = { ...p, set: { ...p.set, mulai: 1 } }, r = ringkas(s, b < kini ? b : kini), masuk = new Map()
+  const [a, b] = periode(ym, 1), kini = iso(), p = posisiAkhir({ ...asli, kat: asli.katUntuk?.(ym) || asli.kat }, b), s = { ...p, set: { ...p.set, mulai: 1 } }, r = ringkas(s, b < kini ? b : kini), masuk = new Map()
   for (const t of r.tx) if (t.tipe === 'in') { const k = t.ket.trim() || T`Tanpa nama`; masuk.set(k.toLowerCase(), { nama: masuk.get(k.toLowerCase())?.nama || k, jml: bulat((masuk.get(k.toLowerCase())?.jml || 0) + t.jml) }) }
   const harian = Array.from({ length: +b.slice(8) }, (_, i) => { const h = geser(a, i), x = rekap(r.tx, h, h); return { l: i + 1, a: x.masuk, b: x.keluar, c: jumlah(x.tx.filter(t => t.tipe === 'nabung')) } })
   return { a, b, s, r, harian, masuk: [...masuk.values()].sort((x, y) => y.jml - x.jml), keluar: r.kat.filter(k => k.pakai).sort((x, y) => y.pakai - x.pakai) }
@@ -81,8 +81,8 @@ export function pdfBulanan(asli, ym, saat = new Date()) {
   if (tx.length) {
     const nama = (di, id) => s[di].find(x => x.id === id)?.nama
     tabel([[T`Tgl`, 19, 0, false, () => C.abu], ['', 9, .5, true, warnaTx], [T`Keterangan`, 47, 0], [T`Kategori`, 29, 0], [T`Dompet`, 24, 0], [T`Debit`, 27, 1, true, warnaTx], [T`Kredit`, 27, 1, true, warnaTx]], tx.map(t => {
-      const kredit = ['in', 'cair', 'balik'].includes(t.tipe) || t.tipe === 'koreksi' && t.jml > 0, n = nilai(Math.abs(t.jml))
-      return [`${t.tgl.slice(8)}/${t.tgl.slice(5, 7)}/${t.tgl.slice(2, 4)}`, TANDA[t.tipe], t.ket || T`Tanpa nama`, t.tipe === 'out' ? nama('kat', t.kat) || T`Lainnya` : t.tipe === 'in' ? T`Pemasukan` : T(NAMA[t.tipe]), t.tipe === 'out' && t.amplop ? nama('amplop', t.amplop) || T`Amplop` : nama('dompet', t.dompet) || T`Dompet terhapus`, kredit ? '' : n, kredit ? n : '']
+      const kredit = ['in', 'balik', 'kembali', 'kembaligoal', 'tim'].includes(t.tipe) || t.tipe === 'koreksi' && t.jml > 0, n = nilai(Math.abs(t.jml))
+      return [`${t.tgl.slice(8)}/${t.tgl.slice(5, 7)}/${t.tgl.slice(2, 4)}`, TANDA[t.tipe] || '[?]', t.ket || T`Tanpa nama`, t.tipe === 'out' ? T(t.namaKat || nama('kat', t.kat) || 'Di luar budget') : t.tipe === 'in' ? T(t.namaKat || 'Pemasukan') : T(NAMA[t.tipe] || 'Lainnya'), t.tipe === 'out' && t.amplop ? nama('amplop', t.amplop) || T`Amplop` : nama('dompet', t.dompet) || T`Dompet terhapus`, kredit ? '' : n, kredit ? n : '']
     }), { kepala: C.gelap, u: 7.5, pad: 2.6, total: ['', '', T`TOTAL PERIODE`, '', '', nilai(r.keluar), nilai(r.masuk)] })
     y -= 4; if (tx.some(t => !['in', 'out'].includes(t.tipe))) { muat(6); p.huruf(false, 6.5, C.abu).tulis(T`Total hanya menghitung [+] masuk dan [-] keluar. Transfer, goal, amplop, dan koreksi hanya memindahkan uang.`, L, y + 1, 0, LEBAR) }
   } else p.huruf(false, 8.5, C.abu).tulis(T`Belum ada transaksi pada periode ini`, L, y + 8)
@@ -126,7 +126,7 @@ export function pdfBulanan(asli, ym, saat = new Date()) {
     const rinci = (t, kolom, isi) => { if (!isi.length) return; muat(32); judul(t); tabel(kolom, isi, { u: 7.5, pad: 3, tepi: false }); y -= 1 }
     const tanggal = t => { const d = dari(t); return `${dua(d.getDate())}/${dua(d.getMonth() + 1)}/${d.getFullYear()}` }
     rinci(T`Goals`, [[T`Goal`, 50, 0], [T`Target`, 38, 1], [T`Terkumpul`, 38, 1], [T`Progres`, 26, .5], [T`Tenggat`, 30, .5]], s.goals.map(g => [g.nama, nilai(g.target), nilai(g.kumpul), pct(g.kumpul, g.target), g.tempo ? tanggal(g.tempo) : '-']))
-    rinci(T`Amplop`, [[T`Amplop`, 45, 0], [T`Kategori`, 42, 0], [T`Terisi`, 32, 1], [T`Terpakai`, 31, 1], [T`Sisa`, 32, 1]], s.amplop.map(x => [x.nama, s.kat.find(k => k.id === x.kat)?.nama || T`Lainnya`, nilai(x.isi), nilai(x.pakai), nilai(x.isi - x.pakai)]))
+    rinci(T`Amplop`, [[T`Amplop`, 45, 0], [T`Kategori`, 42, 0], [T`Terisi`, 32, 1], [T`Terpakai`, 31, 1], [T`Sisa`, 32, 1]], s.amplop.map(x => [x.nama, T(s.kat.find(k => k.id === x.kat)?.nama || 'Lainnya'), nilai(x.isi), nilai(x.pakai), nilai(x.isi - x.pakai)]))
     rinci(T`Aset`, [[T`Aset`, 110, 0], [T`Perkiraan nilai`, 72, 1]], s.aset.map(x => [x.nama, nilai(x.nilai)]))
     rinci(T`Utang & Piutang`, [[T`Nama`, 50, 0], [T`Jenis`, 28, 0], [T`Jumlah`, 38, 1], [T`Sisa`, 38, 1], [T`Status`, 28, .5]], s.utang.map(x => [x.nama, T({ utang: 'Utang', piutang: 'Piutang', bisnis: 'Bisnis' }[x.jenis]), nilai(x.jml), nilai(x.jml - x.bayar), x.bayar >= x.jml ? T`Lunas` : T`Belum lunas`]))
   }

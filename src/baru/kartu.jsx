@@ -23,6 +23,7 @@ export function Tumpukan({ jarak, maks = 9, penuh, onDepan, seret, kelas = '' })
     onPointerMove: e => { const t = tarik.current; if (!t) return; const dx = e.clientX - t.x; if (Math.abs(dx) > 6) { baru.current = true; t.el.style.transform = `translateX(${dx}px) rotate(${dx / 28}deg)`; t.el.style.transition = 'none' } },
     onPointerUp: e => lepas(e.clientX), onPointerLeave: e => lepas(e.clientX), onPointerCancel: () => lepas(null) } : {}
   const lepas = x => { const t = tarik.current; if (!t) return; tarik.current = null; t.el.style.transform = t.el.style.transition = ''; const dx = x == null ? 0 : x - t.x; if (Math.abs(dx) > 45) pilih((aktif + (dx < 0 ? 1 : -1) + n) % n) }
+  if (!n) return null
   return <div className={'tumpukan ' + kelas} style={{ '--n': jml, '--jarak': jarak + 'px' }}>{tampil.map(({ d, i, u }) => { const m = rupa(d), depan = u === 0, gerak = lama == null || lama === aktif ? '' : depan ? ' angkat' : i === lama ? ' mundur' : ''
     return <button type="button" key={d.id} data-tujuan={seret ? d.id : undefined} className={m.className + (penuh ? ' muka' : '') + (depan ? ' depan' : '') + gerak} aria-pressed={depan} aria-label={T`${d.nama}, saldo ${U(d.saldo)}`} style={{ ...m.style, zIndex: 9 - u, '--zl': lama == null ? 9 - u : 9 - (i - lama + n) % n, top: (jml - 1 - u) * jarak }}
       {...(depan ? (seret ? seret(d.id) : usap) : {})} onClick={() => { if (baru.current) return void (baru.current = false); depan ? onDepan(d) : pilih(i) }}><Muka d={d} penuh={penuh && depan} /></button> })}</div>
