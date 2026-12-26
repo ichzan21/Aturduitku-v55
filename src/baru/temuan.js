@@ -1,6 +1,6 @@
 // Yang ditemukan Oyen dari catatan pengguna. Semuanya dihitung di perangkat, tanpa server.
 import { T } from './bahasa.js'
-import { jumlah, menurutTempo, terbuka } from './buku.js'
+import { jumlah, menurutTempo, terbuka, teratas } from './buku.js'
 import { bulat, dari, geser, hariKe, iso, selisih, tglKecil, uangKini } from './uang.js'
 
 const naikTurun = (a, b) => b ? Math.round((a - b) / b * 100) : null
@@ -28,15 +28,15 @@ export const temuan = (s, r, h, u, kini = iso()) => {
   if (dekat) tambah('dekat', 'save', T`${dekat.nama} sudah ${Math.floor(dekat.kumpul / dekat.target * 100)}%. Kurang ${u(dekat.target - dekat.kumpul)} lagi.`, { hal: 'goals' })
   if (h.runtun >= 7) tambah('runtun', 'cheer', T`Kebiasaanmu sudah jalan ${h.runtun} hari berturut-turut. Pertahankan!`, { hal: 'habit' })
   if (r.masuk && !r.nabung) tambah('nabung', 'save', T`Bulan ini belum ada yang ditabung. Mau mulai sedikit?`, { hal: 'goals' })
-  if (!out.length) { const t = r.kat.filter(k => k.pakai).sort((a, b) => b.pakai - a.pakai)[0]; t ? tambah('atas', 'guide', T`Paling banyak keluar untuk ${t.nama}: ${u(t.pakai)}.`, { lembar: 'analisis', isi: { id: t.id } }) : tambah('mulai', 'wave', T`Catat transaksi pertamamu, nanti kubantu baca polanya.`, { lembar: 'tx' }) }
+  if (!out.length) { const t = teratas(r)[0]; t ? tambah('atas', 'guide', T`Paling banyak keluar untuk ${t.nama}: ${u(t.belanja)}.`, { lembar: 'analisis', isi: { id: t.id } }) : tambah('mulai', 'wave', T`Catat transaksi pertamamu, nanti kubantu baca polanya.`, { lembar: 'tx' }) }
   return out
 }
 // Bacaan satu periode laporan dibanding periode sebelumnya.
 export const bacaPeriode = (x, y, kat, lalu, u) => {
-  const out = [], beda = kat.map(k => ({ k, l: lalu.find(q => q.id === k.id)?.pakai || 0 })).filter(q => q.l || q.k.pakai).map(q => ({ ...q, d: bulat(q.k.pakai - q.l) }))
+  const out = [], beda = kat.map(k => ({ k, l: lalu.find(q => q.id === k.id)?.belanja || 0 })).filter(q => q.l || q.k.belanja).map(q => ({ ...q, d: bulat(q.k.belanja - q.l) }))
   const naik = beda.filter(q => q.d > 0).sort((a, b) => b.d - a.d)[0], turun = beda.filter(q => q.d < 0).sort((a, b) => a.d - b.d)[0], keluar = x.tx.filter(t => t.tipe === 'out'), besar = [...keluar].sort((a, b) => b.jml - a.jml)[0]
-  if (naik && y.keluar) out.push({ id: 'naik', nada: 'awas', judul: T`${naik.k.nama} naik ${u(naik.d)}`, isi: naik.l ? T`Dari ${u(naik.l)} menjadi ${u(naik.k.pakai)}. Ini kenaikan terbesar.` : T`Periode lalu tidak ada, sekarang ${u(naik.k.pakai)}.`, kat: naik.k.id })
-  if (turun) out.push({ id: 'turun', nada: 'baik', judul: T`${turun.k.nama} turun ${u(-turun.d)}`, isi: T`Dari ${u(turun.l)} menjadi ${u(turun.k.pakai)}. Pertahankan.`, kat: turun.k.id })
+  if (naik && y.keluar) out.push({ id: 'naik', nada: 'awas', judul: T`${naik.k.nama} naik ${u(naik.d)}`, isi: naik.l ? T`Dari ${u(naik.l)} menjadi ${u(naik.k.belanja)}. Ini kenaikan terbesar.` : T`Periode lalu tidak ada, sekarang ${u(naik.k.belanja)}.`, kat: naik.k.id })
+  if (turun) out.push({ id: 'turun', nada: 'baik', judul: T`${turun.k.nama} turun ${u(-turun.d)}`, isi: T`Dari ${u(turun.l)} menjadi ${u(turun.k.belanja)}. Pertahankan.`, kat: turun.k.id })
   if (besar && keluar.length > 1) out.push({ id: 'besar', nada: 'info', judul: T`Pengeluaran terbesar: ${besar.ket}`, isi: T`${u(besar.jml)}, atau ${Math.round(besar.jml / x.keluar * 100)}% dari semua yang keluar.`, kat: besar.kat })
   const hari = Array(7).fill(0); for (const t of keluar) hari[dari(t.tgl).getDay()] += t.jml
   const puncak = hari.indexOf(Math.max(...hari)); if (new Set(keluar.map(t => t.tgl)).size >= 5) out.push({ id: 'hari', nada: 'info', judul: T`Paling boros di hari ${hariKe(puncak)}`, isi: T`${u(bulat(hari[puncak]))} keluar di hari itu sepanjang periode ini.` })

@@ -1,7 +1,7 @@
 // PDF bulanan. Susunannya mengikuti template AturDuitku, angkanya dari catatan pengguna.
 import { bhs, T } from './bahasa.js'
 import { Pdf } from './pdf.js'
-import { jumlah, label, posisiAkhir, rekap, ringkas, urut } from './buku.js'
+import { jumlah, label, luarBudget, posisiAkhir, rekap, ringkas, teratas, urut } from './buku.js'
 import { bulat, dari, desimal, geser, iso, namaBulan, periode, persen, rp, singkat, tgl } from './uang.js'
 
 const C = { ungu: [91, 33, 182], unguTua: [63, 22, 130], unguMuda: [237, 233, 254], unguLatar: [245, 243, 255], hijau: [5, 150, 105], hijauMuda: [209, 250, 229], merah: [220, 38, 38], merahMuda: [254, 226, 226], kuning: [180, 83, 9], biru: [37, 99, 235], gelap: [17, 24, 39], abu: [107, 114, 128], garis: [229, 231, 235], abuMuda: [249, 250, 251], putih: [255, 255, 255], lila: [200, 180, 255] }
@@ -16,8 +16,9 @@ const puncak = m => { const k = 10 ** Math.floor(Math.log10(m)); return [1, 2, 4
 export function dataBulanan(asli, ym) {
   const [a, b] = periode(ym, 1), kini = iso(), p = posisiAkhir({ ...asli, kat: asli.katUntuk?.(ym) || asli.kat }, b), s = { ...p, set: { ...p.set, mulai: 1 } }, r = ringkas(s, b < kini ? b : kini), masuk = new Map()
   for (const t of r.tx) if (t.tipe === 'in') { const k = t.ket.trim() || T`Tanpa nama`; masuk.set(k.toLowerCase(), { nama: masuk.get(k.toLowerCase())?.nama || k, jml: bulat((masuk.get(k.toLowerCase())?.jml || 0) + t.jml) }) }
-  const harian = Array.from({ length: +b.slice(8) }, (_, i) => { const h = geser(a, i), x = rekap(r.tx, h, h); return { l: i + 1, a: x.masuk, b: x.keluar, c: jumlah(x.tx.filter(t => t.tipe === 'nabung')) } })
-  return { a, b, s, r, harian, masuk: [...masuk.values()].sort((x, y) => y.jml - x.jml), keluar: r.kat.filter(k => k.pakai).sort((x, y) => y.pakai - x.pakai) }
+  const harian = Array.from({ length: +b.slice(8) }, (_, i) => { const h = geser(a, i), x = rekap(r.tx, h, h); return { l: i + 1, a: x.masuk, b: x.keluar, c: x.nabung } })
+  const luar = jumlah(luarBudget(r.tx).filter(t => t.tipe === 'out'))
+  return { a, b, s, r, harian, masuk: [...masuk.values()].sort((x, y) => y.jml - x.jml), keluar: [...teratas(r), ...(luar ? [{ id: 'luar', nama: T`Di luar budget`, belanja: luar }] : [])].sort((x, y) => y.belanja - x.belanja) }
 }
 
 export function pdfBulanan(asli, ym, saat = new Date()) {
@@ -95,7 +96,7 @@ export function pdfBulanan(asli, ym, saat = new Date()) {
   masuk.length ? urutan(masuk.slice(0, 10).map(x => ({ nama: x.nama, n: x.jml })), r.masuk, C.hijauMuda, C.hijau, (_, i) => WARNA[i % 9]) : kosong(T`Belum ada pemasukan pada periode ini`)
   muat(30 + Math.min(8, keluar.length) * 8.4)
   judul(T`Distribusi Pengeluaran`, keluar.length > 8 ? T`8 kategori terbesar dari ${keluar.length}` : T`${keluar.length} kategori pada periode ini`)
-  keluar.length ? urutan(keluar.slice(0, 8).map(x => ({ nama: x.nama, n: x.pakai, k: s.kat.findIndex(k => k.id === x.id) })), r.keluar, C.unguLatar, C.ungu, x => WARNA[x.k % 9]) : kosong(T`Belum ada pengeluaran pada periode ini`)
+  keluar.length ? urutan(keluar.slice(0, 8).map(x => ({ nama: x.nama, n: x.belanja, k: x.id === 'luar' ? 8 : s.kat.findIndex(k => k.id === x.id) })), r.keluar, C.unguLatar, C.ungu, x => WARNA[x.k % 9]) : kosong(T`Belum ada pengeluaran pada periode ini`)
   muat(76); judul(T`Arus Kas Harian`, T`Pemasukan dan pengeluaran setiap tanggal`)
   const maks = Math.max(...harian.flatMap(d => [d.a, d.b, d.c]))
   if (maks > 0) {
@@ -113,7 +114,7 @@ export function pdfBulanan(asli, ym, saat = new Date()) {
   if (ang.length) tabel([[T`Kategori`, 44, 0], [T`Alokasi`, 31, 1], [T`Realisasi`, 31, 1], [T`Sisa`, 31, 1, false, n => ang[n].pakai > ang[n].alokasi ? C.merah : C.hijau], ['%', 19, .5, true, wa], [T`Status`, 26, .5, true, wa]], ang.map(k => [k.nama, nilai(k.alokasi), nilai(k.pakai), nilai(k.alokasi - k.pakai), k.alokasi ? Math.round(k.n) + '%' : '-', k.n > 100 ? T`LEWAT` : k.n > 80 ? T`HAMPIR` : T`AMAN`]), { kepala: C.gelap, u: 8, sel: (n, i, x, y, w, t) => { if (i === 4) p.isi(C.garis).kotak(x + 1, y + t - 2.6, w - 2, 1.2).isi(wa(n)).kotak(x + 1, y + t - 2.6, (w - 2) * Math.min(100, ang[n].n) / 100, 1.2) } })
   else kosong(T`Budget belum diatur`)
   muat(138); judul(T`Kesehatan Keuangan`, T`Indikator utama, ${bulan}`); skor(true)
-  const rasio = r.masuk ? r.nabung / r.masuk * 100 : 0, pakai = r.alokasi ? r.keluar / r.alokasi * 100 : 0
+  const rasio = r.masuk ? r.nabung / r.masuk * 100 : 0, pakai = r.persenBudget
   const ukur = [[T`Rasio tabungan`, persen(rasio), T`idealnya 20% ke atas`, rasio >= 20], [T`Pemakaian budget`, r.alokasi ? persen(pakai) : '-', T`idealnya sampai 85%`, r.alokasi > 0 && pakai <= 85], [T`Arus kas bersih`, nilai(r.bersih), T`idealnya tidak minus`, untung], [T`Daya tahan`, T`${desimal(r.tahan)} bulan`, T`idealnya 6 bulan`, r.tahan >= 6]]
   ukur.forEach(([n, v, i, ok], j) => kartu(L + j * (lb + 3), lb, 20, ok ? C.hijau : C.merah, ok ? C.hijauMuda : C.merahMuda, n, v, i)); y += 26
   const baik = [rasio >= 20, r.alokasi > 0 && !r.lewat.length, untung, r.tahan >= 6], poin = [r.bagian[0].nilai, r.bagian[1].nilai, null, r.bagian[2].nilai]

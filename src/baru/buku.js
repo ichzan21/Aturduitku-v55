@@ -76,7 +76,10 @@ export const katSemua = (s, tx) => {
   return a
 }
 const KE_BUDGET = ['out', 'nabung', 'inves']
-export const perKat = (s, tx, kat = s.kat) => kat.map(k => ({ ...k, nama: T(k.nama), pakai: jumlah(tx.filter(t => KE_BUDGET.includes(t.tipe) && t.kat === k.id)) }))
+// `pakai` mengurangi budget, jadi tabungan ikut. `belanja` hanya yang benar-benar keluar, jadi jumlahnya cocok dengan angka Keluar.
+export const perKat = (s, tx, kat = s.kat) => kat.map(k => { const m = tx.filter(t => t.kat === k.id); return { ...k, nama: T(k.nama), pakai: jumlah(m.filter(t => KE_BUDGET.includes(t.tipe))), belanja: jumlah(m.filter(t => t.tipe === 'out')) } })
+export const anggaran = kat => { const alokasi = jumlah(kat, k => k.alokasi), terpakai = jumlah(kat, k => k.pakai); return { alokasi, terpakai, sisa: bulat(alokasi - terpakai), persen: porsi(terpakai, alokasi) } }
+export const teratas = r => r.kat.filter(k => k.belanja > 0).sort((a, b) => b.belanja - a.belanja)
 // Yang keluar tanpa kategori budget: tetap masuk laporan, tidak mengurangi jatah.
 export const luarBudget = tx => tx.filter(t => KE_BUDGET.includes(t.tipe) && t.kat == null)
 export const label = n => n >= 80 ? T`Sangat baik` : n >= 60 ? T`Baik` : n >= 40 ? T`Cukup` : T`Perlu perhatian`
@@ -84,7 +87,7 @@ export const label = n => n >= 80 ? T`Sangat baik` : n >= 60 ? T`Baik` : n >= 40
 export const ringkas = (s, kini = iso()) => {
   const ym = periodeKini(s.set.mulai, kini), [a, b] = periode(ym, s.set.mulai)
   const r = rekap(s.tx, a, b), kat = perKat(s, r.tx)
-  const alokasi = jumlah(s.kat, k => k.alokasi), terpakai = jumlah(kat, k => k.pakai), sisa = bulat(alokasi - terpakai)
+  const { alokasi, terpakai, sisa, persen: persenBudget } = anggaran(kat)
   const hariSisa = selisih(kini, b) + 1, panjang = selisih(a, b) + 1
   const pakaiHariIni = jumlah(r.tx.filter(t => KE_BUDGET.includes(t.tipe) && t.kat != null && t.tgl === kini))
   // Jatah hari ini dihitung dari sisa budget di awal hari, supaya tidak ikut mengecil tiap kali belanja.
@@ -98,7 +101,7 @@ export const ringkas = (s, kini = iso()) => {
   const tahan = r.keluar ? Number((likuid / r.keluar).toFixed(1)) : 0
   const tiga = [Math.min(rasio / 20 * 100, 100), disiplin, Math.min(tahan / 6 * 100, 100)], skor = Math.round((tiga[0] + tiga[1] + tiga[2]) / 3)
   const bagian = [[T`Tabungan`, T`${persen(rasio)} dari pemasukan, idealnya 20%`], [T`Disiplin budget`, lewat.length ? T`${lewat.length} kategori lewat batas` : T`Total belanja masih di dalam budget`], [T`Daya tahan`, T`${desimal(tahan)} bulan, idealnya 6 bulan`]].map(([nama, ket], i) => ({ nama, nilai: Math.round(tiga[i]), ket }))
-  return { ym, a, b, ...r, kat, alokasi, terpakai, sisa, hariSisa, panjang, hariKe: selisih(a, kini) + 1, jatah, pakaiHariIni, aman: bulat(jatah - pakaiHariIni), likuid, amplop, goals, aset, utang, piutang, bersihTotal: bulat(likuid + amplop + goals + aset + piutang - utang), bagian, skor, tahan, lewat }
+  return { ym, a, b, ...r, kat, alokasi, terpakai, sisa, persenBudget, hariSisa, panjang, hariKe: selisih(a, kini) + 1, jatah, pakaiHariIni, aman: bulat(jatah - pakaiHariIni), likuid, amplop, goals, aset, utang, piutang, bersihTotal: bulat(likuid + amplop + goals + aset + piutang - utang), bagian, skor, tahan, lewat }
 }
 export const habitInfo = (s, kini = iso()) => {
   const aktif = s.habit.filter(x => x.aktif !== false), semua = aktif.length, penuh = h => semua > 0 && aktif.every(x => x.hari.includes(h))

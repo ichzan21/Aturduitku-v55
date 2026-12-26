@@ -1,5 +1,8 @@
 // Terjemahan bahasa Inggris. Kunci = kalimat Indonesia di kode. {0|day|days} memilih tunggal atau jamak.
+import AKUN from './en-akun.js'
+
 export default {
+  ...AKUN,
   // Menu dan label umum
   'Harian': 'Daily', 'Rencana': 'Plan', 'Lainnya': 'Other', 'Menu': 'Menu', 'Home': 'Home', 'Dompet': 'Wallet', 'Transaksi': 'Transactions', 'Budget': 'Budget', 'Amplop': 'Envelopes', 'Goals': 'Goals', 'Habit': 'Habits', 'Aset': 'Assets', 'Utang': 'Debts', 'Laporan': 'Reports', 'Setting': 'Settings', 'Admin': 'Admin',
   'amplop': 'envelope', 'goal': 'goal', 'Goal': 'Goal', 'Target dana': 'Target amount', 'Ingin tercapai': 'Reach it by', 'kebiasaan': 'habit', 'aset': 'asset', 'Perkiraan nilai': 'Estimated value', 'catatan utang': 'debt', 'Jumlah': 'Amount', 'Jatuh tempo': 'Due date', 'kategori': 'category', 'Alokasi per bulan': 'Monthly allocation', 'transaksi rutin': 'recurring transaction', 'Nominal': 'Amount',
@@ -321,7 +324,7 @@ export default {
   'naik {0} sejak {1}': 'up {0} since {1}',
   'turun {0} sejak {1}': 'down {0} since {1}',
   'Total dimiliki': 'Total owned',
-  'Dihitung mundur dari catatanmu, sebelum dikurangi utang. Nilai aset tetap mengikuti perubahan yang pernah kamu simpan.': 'Worked back from your records, before subtracting debts. Fixed asset values follow the changes you saved.',
+  'Dihitung mundur dari catatanmu, tanpa utang dan piutang. Nilai aset tetap mengikuti perubahan yang pernah kamu simpan.': 'Worked back from your records, leaving out debts and receivables. Fixed asset values follow the changes you saved.',
   'naik {0} ({1})': 'up {0} ({1})',
   'turun {0} ({1})': 'down {0} ({1})',
   'Belum ada aset tetap': 'No fixed assets yet',

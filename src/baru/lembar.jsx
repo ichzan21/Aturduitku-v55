@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Copy, GripVertical, Trash2, Unlink } from 'lucide-react'
 import { KAT_IN, inferIncomeCategory } from '../incomeCategory.js'
 import { canonicalExpenseCategory } from '../transactionCategory.js'
-import { bulat, geser, iso, pas, periodeKini, persen, rp, tgl, uangKini } from './uang.js'
+import { bulat, geser, iso, pas, periodeKini, persen, rp, singkat, tgl, uangKini } from './uang.js'
 import { Banyak, Cerita, Mutasi } from './catat.jsx'
 import { Cek, Mata } from './cek.jsx'
 import { katKe, pengaruh, riwayat, urut, jumlah } from './buku.js'
@@ -103,7 +103,7 @@ function Pindah({ tutup, tipe, id, jml = 0 }) { // nabung, pakai, isi, balik
   const cepat = masuk ? (am ? [K(2), K(4), K(10), K(20)] : [K(4), K(10), K(20), K(40)]) : [pas(ada / 4), pas(ada / 2), ada].filter(Boolean)
   const kirim = () => { const g = n == null ? T`Lengkapi hitungan nominalnya.` : pakai && !ket.trim() ? T`Tulis dananya dipakai untuk apa.` : catat({ tipe, jml: n, dompet: pakai ? undefined : d, [am ? 'amplop' : 'goal']: id, ket: pakai ? ket.trim() : x.nama, tgl: iso() }); g ? setSalah(g) : tutup() }
   return <Sheet judul={{ nabung: T`Tambah dana ${x.nama}`, pakai: T`Gunakan dana ${x.nama}`, isi: T`Isi amplop ${x.nama}`, balik: T`Kembalikan dari ${x.nama}` }[tipe]} onClose={tutup} aksi={<>{salah && <p className="salah" role="alert">{salah}</p>}<Tombol onClick={kirim}>{masuk ? T`Pindahkan` : pakai ? T`Catat pemakaian` : T`Kembalikan ke dompet`}</Tombol></>}>
-    <p>{T`Sekarang ada ${<b>{U(ada)}</b>}.`}</p><Nominal nilai={n} autoFocus={matchMedia('(pointer:fine)').matches} onUbah={v => { setN(v); setSalah('') }} /><div className="chips">{cepat.map((c, i) => <Chip key={i} aktif={c === n} onClick={() => setN(c)}>{!masuk && c === ada ? T`Semua` : u(c)}</Chip>)}</div>
+    <p>{T`Sekarang ada ${<b>{U(ada)}</b>}.`}</p><Nominal nilai={n} autoFocus={matchMedia('(pointer:fine)').matches} onUbah={v => { setN(v); setSalah('') }} /><div className="chips">{cepat.map((c, i) => <Chip key={i} aktif={c === n} onClick={() => setN(c)}>{!masuk && c === ada ? T`Semua` : masuk ? singkat(c) : u(c)}</Chip>)}</div>
     {pakai ? <Isian label={T`Dipakai untuk apa?`} ket={T`Uangnya sudah keluar dari dompet saat disetor, jadi saldo dompet dan budget tidak berubah.`}><input id="pakai-ket" maxLength={80} value={ket} placeholder={T`Misalnya tiket pesawat`} onChange={e => { setKet(e.target.value); setSalah('') }} /></Isian> : <Kelompok label={masuk ? T`Dari dompet` : T`Ke dompet`}><PilihDompet nilai={d} onUbah={v => { setD(v); setSalah('') }} /></Kelompok>}</Sheet>
 }
 

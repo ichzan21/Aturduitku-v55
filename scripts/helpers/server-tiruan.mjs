@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
-import { createServer } from 'vite'
+import { build, preview } from 'vite'
 
 const FIREBASE = `
 const simpan = k => { try { return JSON.parse(localStorage.getItem('uji_' + k)) } catch { return null } }
@@ -23,9 +23,15 @@ export const onAuthChange = cb => { pendengar.add(cb); setTimeout(() => cb(kini)
 export const waitForAuthUser = async () => kini
 export const getCurrentIdToken = async () => kini ? kini.getIdToken() : ''
 `
-export async function mulai({ port = 5190 } = {}) {
-  const vite = await createServer({ configFile: './vite.config.js', logLevel: 'error', cacheDir: mkdtempSync(join(tmpdir(), 'aturduitku-uji-')), server: { port, strictPort: false, host: '127.0.0.1', hmr: false, watch: null } })
-  await vite.listen()
+// Memakai hasil build, jadi yang diuji sama dengan yang nanti tayang. UJI_DIST memakai ulang hasil build yang sudah ada.
+export async function siapkan() {
+  const outDir = mkdtempSync(join(tmpdir(), 'aturduitku-uji-'))
+  await build({ configFile: './vite.config.js', logLevel: 'error', build: { outDir, emptyOutDir: true }, plugins: [{ name: 'login-tiruan', enforce: 'pre', load: id => id.replaceAll('\\', '/').endsWith('/src/firebase.js') ? FIREBASE : null }] })
+  return outDir
+}
+export async function mulai() {
+  const outDir = process.env.UJI_DIST || await siapkan()
+  const vite = await preview({ configFile: './vite.config.js', logLevel: 'error', build: { outDir }, preview: { port: 5200 + Math.floor(Math.random() * 700), host: '127.0.0.1' } })
   const alamat = `http://127.0.0.1:${vite.httpServer.address().port}`, browser = await chromium.launch({ channel: 'chrome' })
   // `akun` adalah isi server untuk satu pengguna. Diubah langsung dari tes untuk meniru perangkat lain.
   const buka = async ({ data = null, onboarded = data !== null, status = 'approved', role = 'user', masuk = true, lebar = 1280, tinggi = 860, bahasa = 'id', hp = false, admin = null, ai = () => 'Halo dari server tiruan.', terverifikasi = true, tema = 'light', gagalMuat = false, sebelum } = {}) => {
@@ -39,7 +45,6 @@ export async function mulai({ port = 5190 } = {}) {
     const jawab = async r => {
       const q = r.request(), u = new URL(q.url()), j = (body, status = 200) => r.fulfill({ status, json: body })
       if (u.origin !== alamat) { luar.push(q.url()); return r.abort() }
-      if (u.pathname === '/src/firebase.js') return r.fulfill({ contentType: 'text/javascript', body: FIREBASE })
       if (!u.pathname.startsWith('/api/')) return r.continue()
       const isi = q.postDataJSON?.() || {}; akun.permintaan.push({ cara: q.method(), jalur: u.pathname + u.search, isi })
       if (u.pathname === '/api/users/me') return akun.gagalMuat ? j({ ok: false, error: 'Layanan belum tersedia' }, 503) : j({ ok: true, profile: profil(), cloud: akun.status === 'approved' ? awan() : null })
@@ -57,7 +62,7 @@ export async function mulai({ port = 5190 } = {}) {
     }
     await ctx.route('**/*', jawab)
     const tersimpan = async (n = akun.simpan + 1, batas = 9000) => { const t = Date.now(); while (akun.simpan < n) { if (Date.now() - t > batas) throw Error('Tidak tersimpan ke server tiruan'); await p.waitForTimeout(60) } return akun.data }
-    return { p, ctx, akun, galat, luar, tersimpan, ke: async h => { await p.goto(alamat + '/' + (h ? '#' + h : '')); await p.waitForFunction(() => document.querySelector('#root > *') && !document.querySelector('.app-boot,.boot-splash'), null, { timeout: 30000 }); await p.evaluate(() => document.fonts.ready) }, tutup: () => ctx.close() }
+    return { p, ctx, akun, galat, luar, tersimpan, ke: async h => { await p.goto('about:blank'); await p.goto(alamat + '/' + (h ? '#' + h : '')); await p.waitForFunction(() => document.querySelector('#root > *') && !document.querySelector('.app-boot,.boot-splash'), null, { timeout: 30000 }); await p.evaluate(() => document.fonts.ready) }, tutup: () => ctx.close() }
   }
-  return { alamat, browser, buka, selesai: async () => { await browser.close(); await vite.close() } }
+  return { alamat, browser, buka, selesai: async () => { await browser.close(); vite.httpServer.closeAllConnections?.(); await vite.close() } }
 }

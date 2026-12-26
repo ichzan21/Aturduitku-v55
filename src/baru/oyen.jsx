@@ -2,14 +2,13 @@ import { T } from './bahasa.js'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { ArrowRight, MessagesSquare, SendHorizontal } from 'lucide-react'
 import { iso, misal, pecah, tgl, tglKecil, turun } from './uang.js'
-import { habitInfo, label, menurutTempo, porsi, tebak, terbuka, urut } from './buku.js'
+import { habitInfo, label, menurutTempo, porsi, tebak, teratas, terbuka, urut } from './buku.js'
 import { Bar, Baris, Ikon, Logo, Oyen, Sheet, Tombol, rinci, useApp, useUang } from './ui.jsx'
 import { Dampak } from './lembar.jsx'
 import { MENU } from './App.jsx'
 import { mingguan } from './temuan.js'
 import { tampak } from './data.js'
 
-const teratas = r => r.kat.filter(k => k.pakai > 0).sort((a, b) => b.pakai - a.pakai)
 function jawab(q, s, r, u) {
   const t = q.toLowerCase(), b = tebak(s, q), tanya = /\?|\b(can|could|should|afford|how|what|where|why|which|enough|boleh|bisa|mampu|berapa|apa|apakah|kenapa|gimana|bagaimana|cukup|mana)\b/.test(t)
   if (b.jml > 0 && !tanya) return { teks: T`Begini yang kubaca. Sudah benar?`, tx: b }
@@ -19,12 +18,12 @@ function jawab(q, s, r, u) {
     return sisa < 0 ? { teks: T`Saldonya ada, tapi budget bulan ini tinggal ${u(Math.max(0, r.sisa))}. Beli sekarang berarti lewat ${u(-sisa)}. Kalau tidak mendesak, jadikan goal dulu.`, ke: [T`Buka Goals`, 'goals'] } : { teks: T`Bisa. Setelah itu sisa budget ${u(sisa)}${r.hariSisa > 1 ? T`, jadi sekitar ${u(jatah)} per hari untuk ${hari} hari ke depan` : ''}.`, tx: null }
   }
   if (/skor|sehat|kesehatan|score|health/.test(t)) return { teks: T`Skormu ${r.skor} dari 100, ${label(r.skor).toLowerCase()}. Ini rata-rata dari tiga hal:`, bar: r.bagian.map(x => [x.nama, x.nilai, `${x.nilai}/100`]), ke: [T`Lihat Laporan`, 'laporan'] }
-  if (/budget|anggaran|jatah|allowance/.test(t)) return { teks: T`Terpakai ${u(r.keluar)} dari ${u(r.alokasi)}. Sisa ${u(r.sisa)} untuk ${r.hariSisa} hari.`, bar: r.kat.filter(k => k.alokasi).sort((a, b) => b.pakai / b.alokasi - a.pakai / a.alokasi).slice(0, 4).map(k => [k.nama, k.pakai / k.alokasi * 100, T`sisa ${u(k.alokasi - k.pakai)}`]), ke: [T`Atur Budget`, 'budget'] }
+  if (/budget|anggaran|jatah|allowance/.test(t)) return { teks: T`Terpakai ${u(r.terpakai)} dari ${u(r.alokasi)}. Sisa ${u(r.sisa)} untuk ${r.hariSisa} hari.`, bar: r.kat.filter(k => k.alokasi).sort((a, b) => b.pakai / b.alokasi - a.pakai / a.alokasi).slice(0, 4).map(k => [k.nama, k.pakai / k.alokasi * 100, T`sisa ${u(k.alokasi - k.pakai)}`]), ke: [T`Atur Budget`, 'budget'] }
   if (/utang|hutang|tagihan|cicil|paylater|tempo|debt|owe|bill|due|loan/.test(t)) { const a = menurutTempo(terbuka(s)); return { teks: a.length ? T`Utangmu ${u(r.utang)}, piutang ${u(r.piutang)}.${a[0].tempo ? T` Yang terdekat ${a[0].nama}, ${tgl(a[0].tempo)}.` : ''}` : T`Tidak ada tagihan yang belum lunas.`, bar: a.slice(0, 4).map(x => [x.nama, x.bayar / x.jml * 100, T`sisa ${u(x.jml - x.bayar)}`]), ke: [T`Buka Utang`, 'utang'] } }
   if (/goal|target|tabung|nabung|impian|liburan|saving/.test(t)) return { teks: s.goals.length ? T`Terkumpul ${u(r.goals)} di ${s.goals.length} goal.` : T`Belum ada goal. Buat satu, lalu coba geser rencana nabungnya.`, bar: s.goals.map(g => [g.nama, porsi(g.kumpul, g.target), T`kurang ${u(Math.max(0, g.target - g.kumpul))}`]), ke: [T`Buka Goals`, 'goals'] }
   if (/habit|kebiasaan|streak|quest/.test(t)) { const h = habitInfo(s); return { teks: T`Hari ini ${h.hariIni} dari ${h.semua} quest selesai. Kamu di level ${h.level}, runtun ${h.runtun} hari.`, ke: [T`Buka Habit`, 'habit'] } }
   if (/hemat|saran|tips|kurangi|cut|advice/.test(t)) { const a = r.kat.filter(k => k.grup === 'Keinginan' && k.pakai).sort((a, b) => b.pakai - a.pakai)[0]; return { teks: a ? T`Mulai dari ${a.nama}. Bulan ini sudah ${u(a.pakai)}. Memotong seperlimanya menyisakan ${u(a.pakai / 5)} yang bisa langsung masuk goal.` : T`Belum ada pengeluaran Keinginan bulan ini. Pertahankan.`, ke: [T`Atur Budget`, 'budget'] } }
-  if (/boros|habis|keluar|belanja|terbesar|paling|tinjau|spen[dt]|going|most/.test(t)) { const a = teratas(r); return a.length ? { teks: T`Bulan ini keluar ${u(r.keluar)}. Paling banyak untuk ${a[0].nama}.`, bar: a.slice(0, 5).map(k => [k.nama, k.pakai / a[0].pakai * 100, u(k.pakai)]), ke: [T`Lihat Laporan`, 'laporan'] } : { teks: T`Belum ada pengeluaran bulan ini.` } }
+  if (/boros|habis|keluar|belanja|terbesar|paling|tinjau|spen[dt]|going|most/.test(t)) { const a = teratas(r); return a.length ? { teks: T`Bulan ini keluar ${u(r.keluar)}. Paling banyak untuk ${a[0].nama}.`, bar: a.slice(0, 5).map(k => [k.nama, k.belanja / a[0].belanja * 100, u(k.belanja)]), ke: [T`Lihat Laporan`, 'laporan'] } : { teks: T`Belum ada pengeluaran bulan ini.` } }
   if (/saldo|dompet|uangku|punya|aset|balance|wallet|money|net worth/.test(t)) return { teks: T`Saldo semua dompet ${u(r.likuid)}. Ditambah amplop, goal, dan aset, dikurangi utang, kekayaan bersihmu ${u(r.bersihTotal)}.`, bar: s.dompet.map(d => [d.nama, d.saldo / (r.likuid || 1) * 100, u(d.saldo)]), ke: [T`Buka Dompet`, 'dompet'] }
   return { teks: T`Aku bisa membaca saldo, budget, pengeluaran, goal, tagihan, dan skormu. Coba tanya "boleh beli sepatu ${misal(500)}?" atau tulis "kopi ${misal(25)} gopay" untuk mencatat.` }
 }
