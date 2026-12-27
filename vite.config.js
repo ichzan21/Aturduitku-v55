@@ -13,7 +13,7 @@ export default defineConfig({
     name: 'layar-pemuatan',
     transformIndexHtml: {
       order: 'pre',
-      handler: html => html.replace('<!--pemuat-->', () => splash).replace('/*pemuat-css*/', () => ['src/baru/lari.css', 'src/pemuat.css'].map(f => readFileSync(f, 'utf8')).join('\n')),
+      handler: html => html.replace('<!--pemuat-->', () => splash).replace('/*pemuat-css*/', () => readFileSync('src/pemuat.css', 'utf8')),
     },
   }, {
     name: 'firebase-auth-init',

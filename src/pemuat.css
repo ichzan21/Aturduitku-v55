@@ -12,13 +12,39 @@
 .app-boot-details{max-width:min(500px,100%);margin-top:22px;color:#cbbbff;font-size:14px;text-align:left}.app-boot-details summary{cursor:pointer;min-height:44px;align-content:center}.app-boot-details pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .boot-splash:not(.is-slow) .app-boot-help>*{display:none}
 html:not([data-bahasa=en]) .boot-splash [lang=en],html[data-bahasa=en] .boot-splash [lang=id]{display:none}
-.adeganM{position:relative;width:min(300px,82vw);height:178px;margin-bottom:30px;-webkit-mask-image:linear-gradient(90deg,#0000,#000 18%,#000 82%,#0000);mask-image:linear-gradient(90deg,#0000,#000 18%,#000 82%,#0000)}
-.adeganM .pelari{position:absolute;left:50%;bottom:9px;width:140px;margin-left:-78px}
-.jahitan{position:absolute;inset:auto 0 4px;height:4px;overflow:hidden}.jahitan:before{content:'';position:absolute;inset:0 -30px 0 0;background:radial-gradient(circle at 2px 2px,#ffb46b 2px,#0000 2.3px) 0 0/30px 4px,radial-gradient(circle at 16px 2px,#ffb46b 2px,#0000 2.3px) 0 0/30px 4px,linear-gradient(90deg,#0000 2px,#ffb46b 2px 16px,#0000 16px) 0 0/30px 4px;animation:jahitan .26s linear infinite}
-.koinM{position:absolute;right:0;bottom:62px;width:30px;height:30px;border-radius:50%;background:linear-gradient(#a8620c,#a8620c) center/4px 11px no-repeat,radial-gradient(circle,#ffc93f 58%,#e39a12 61%);opacity:0;animation:koinM 1.56s cubic-bezier(.35,.1,.7,1) infinite}
-.koinM:nth-child(2){animation-delay:-.52s;bottom:84px}.koinM:nth-child(3){animation-delay:-1.04s;bottom:50px}
-@keyframes jahitan{to{transform:translateX(-30px)}}
-@keyframes koinM{0%{transform:translateX(10px);opacity:0}18%{opacity:1}82%{transform:translate(-92px,-6px) scale(1);opacity:1}100%{transform:translate(-118px,-2px) scale(.35);opacity:0}}
-@media(min-width:900px) and (min-height:760px){.adeganM{width:400px;height:246px}.adeganM .pelari{width:196px;margin-left:-110px}.koinM{bottom:92px}.koinM:nth-child(2){bottom:118px}.koinM:nth-child(3){bottom:76px}.app-boot h1{font-size:34px}}
-@media(max-height:560px){.adeganM{height:120px;margin-bottom:18px}.adeganM .pelari{width:92px;margin-left:-52px}.app-boot-help{min-height:0}}
-@media(prefers-reduced-motion:reduce){.app-boot *,.app-boot *:before{animation:none!important}.koinM:nth-child(2){opacity:1;right:34px}}
+/* Satu putaran 4,4 detik: empat koin masuk bergantian kiri dan kanan (18, 35, 51, 68%), dompet menutup (77%), Oyen bersorak, dompet terbuka lagi.
+   Posisi dasar tiap bagian adalah gambar diam untuk pengguna yang mematikan animasi. */
+.adeganM{--p:4.4s;height:226px;aspect-ratio:392/312;max-width:88vw;margin-bottom:22px}
+.dompetM{display:block;width:100%;height:100%;overflow:visible}.dompetM g{transform-box:view-box}
+.kepalaM{transform-origin:180px 186px;animation:kepalaM var(--p) infinite ease-in-out}
+.oyenM{animation:oyenM var(--p) infinite ease-in-out}
+.kantong{transform-origin:180px 290px;animation:kantong var(--p) infinite ease-out}
+.isiM{animation:isiM var(--p) infinite cubic-bezier(.3,1.6,.6,1)}
+.tutupM{transform-origin:180px 186px;transform:scaleY(0);opacity:0;animation:tutupM var(--p) infinite ease-out}
+.lenganM{transform-origin:0 0;transform:translate(92px,232px) rotate(68deg);animation:lenganKr var(--p) infinite ease-in-out}.kn .lenganM{animation-name:lenganKn}
+.genggam{opacity:0;animation:genggamKr var(--p) infinite}.kn .genggam{animation-name:genggamKn}
+.jatuh{opacity:0;animation:jatuhKr var(--p) infinite ease-in}.kn .jatuh{animation-name:jatuhKn}
+.satu{animation:ambilA var(--p) infinite ease-in}.dua{animation:ambilC var(--p) infinite ease-in}.kn .satu{animation-name:ambilB}.kn .dua{animation-name:ambilD}
+.kedip,.girang{opacity:0;animation:kedip var(--p) infinite step-end}.girang{animation-name:girang}
+.kilauM{transform-origin:180px 210px;opacity:0;animation:kilauM var(--p) infinite ease-out}
+@keyframes lenganKr{0%,3%,22%,36%,55%,70%,97%,100%{transform:translate(92px,232px) rotate(-15deg)}11%,14%,44%,47%{transform:translate(92px,232px) rotate(99deg)}77%,85%{transform:translate(92px,232px) rotate(62deg)}81%{transform:translate(92px,217px) rotate(82deg)}89%{transform:translate(92px,232px) rotate(82deg)}}
+@keyframes lenganKn{0%,20%,39%,53%,70%,97%,100%{transform:translate(92px,232px) rotate(-15deg)}28%,31%,61%,64%{transform:translate(92px,232px) rotate(99deg)}77%,85%{transform:translate(92px,232px) rotate(62deg)}81%{transform:translate(92px,217px) rotate(82deg)}89%{transform:translate(92px,232px) rotate(82deg)}}
+@keyframes genggamKr{0%,2.9%{opacity:0}3%,12.9%{opacity:1}13%,35.9%{opacity:0}36%,45.9%{opacity:1}46%,100%{opacity:0}}
+@keyframes genggamKn{0%,19.9%{opacity:0}20%,29.9%{opacity:1}30%,52.9%{opacity:0}53%,62.9%{opacity:1}63%,100%{opacity:0}}
+@keyframes jatuhKr{0%,12.9%{opacity:0;transform:none}13%{opacity:1;transform:none}18%{opacity:1;transform:translateY(100px)}18.1%{opacity:0;transform:translateY(100px)}18.2%,45.9%{opacity:0;transform:none}46%{opacity:1;transform:none}51%{opacity:1;transform:translateY(100px)}51.1%,100%{opacity:0;transform:translateY(100px)}}
+@keyframes jatuhKn{0%,29.9%{opacity:0;transform:none}30%{opacity:1;transform:none}35%{opacity:1;transform:translateY(100px)}35.1%{opacity:0;transform:translateY(100px)}35.2%,62.9%{opacity:0;transform:none}63%{opacity:1;transform:none}68%{opacity:1;transform:translateY(100px)}68.1%,100%{opacity:0;transform:translateY(100px)}}
+@keyframes ambilA{0%,2.9%{opacity:1;transform:none}3%{opacity:0;transform:none}88%{opacity:0;transform:translateY(-70px)}90%{opacity:1}96%,100%{opacity:1;transform:none}}
+@keyframes ambilB{0%,19.9%{opacity:1;transform:none}20%{opacity:0;transform:none}90%{opacity:0;transform:translateY(-70px)}92%{opacity:1}98%,100%{opacity:1;transform:none}}
+@keyframes ambilC{0%,35.9%{opacity:1;transform:none}36%{opacity:0;transform:none}85%{opacity:0;transform:translateY(-70px)}87%{opacity:1}92%,100%{opacity:1;transform:none}}
+@keyframes ambilD{0%,52.9%{opacity:1;transform:none}53%{opacity:0;transform:none}87%{opacity:0;transform:translateY(-70px)}89%{opacity:1}94%,100%{opacity:1;transform:none}}
+@keyframes isiM{0%,18%{transform:translateY(46px)}21%,35%{transform:translateY(32px)}38%,51%{transform:translateY(20px)}54%,68%{transform:translateY(9px)}71%,84%{transform:none}84.1%,100%{transform:translateY(46px)}}
+@keyframes kantong{0%,17.5%,24%,34.5%,41%,50.5%,57%,67.5%,73%,90%,96%,100%{transform:none}19%,36%,52%,69%{transform:scale(1.03,.94)}21.5%,38.5%,54.5%,71%{transform:scale(.99,1.02)}77%{transform:scale(1.06,.88)}81%{transform:translateY(-15px) scale(.97,1.05)}85%{transform:scale(1.04,.94)}87.5%{transform:scale(.99,1.02)}93%{transform:scale(1.02,.97)}}
+@keyframes tutupM{0%,72%{transform:scaleY(0);opacity:0}72.1%{opacity:1}76%,91%{transform:none;opacity:1}94.9%{opacity:1}95%,100%{transform:scaleY(0);opacity:0}}
+@keyframes kepalaM{0%,3%,100%{transform:none}12%,45%{transform:translateY(3px) rotate(-5deg)}18%,51%{transform:translateY(6px) rotate(-3deg)}29%,62%{transform:translateY(3px) rotate(5deg)}35%,68%{transform:translateY(6px) rotate(3deg)}77%{transform:translateY(7px)}81%{transform:rotate(-4deg)}85%{transform:rotate(4deg)}89%{transform:rotate(-3deg)}94%{transform:none}}
+@keyframes oyenM{0%,74%,86%,100%{transform:none}77%{transform:translateY(5px)}81%{transform:translateY(-12px)}}
+@keyframes kedip{0%,23%,26%,57%,60%,100%{opacity:0}23.1%,57.1%{opacity:1}}
+@keyframes girang{0%,77.9%,92%,100%{opacity:0}78%{opacity:1}}
+@keyframes kilauM{0%,77%{opacity:0;transform:scale(.8)}80%{opacity:1}88%,100%{opacity:0;transform:scale(1.12)}}
+@media(min-width:900px) and (min-height:760px){.adeganM{height:296px;margin-bottom:26px}.app-boot h1{font-size:34px}}
+@media(max-height:560px){.adeganM{height:128px;margin-bottom:14px}.app-boot-help{min-height:0}}
+@media(prefers-reduced-motion:reduce){.dompetM g{animation:none!important}}
