@@ -42,3 +42,11 @@ test('berkas CSV terbaca dengan nama kategori dan tanda impor yang tetap', () =>
   const h = bacaTeks('Tanggal,Keterangan,Debit,Kredit,Saldo\n01/12/2026,GOFOOD NASI,25000,,975000\n02/12/2026,GAJI PT ABC,,5000000,5975000', false)
   assert.equal(h.baris.length, 2); assert.equal(h.baris[0].namaKat, 'Makan & Minum'); assert.match(h.baris[0].ref, /\|1\|2026-12-01\|pengeluaran\|25000\|gofood nasi$/); assert.equal(h.baris[1].tipe, 'in')
 })
+
+test('catat cepat yang kategorinya tidak dikenali tetap bisa disimpan', () => {
+  for (const [q, nama] of [['uji simpan 1000 bca', /uji simpan/i], ['1000 bca', /\S/]]) {
+    const o = akun(), b = tebak(lihat(o), q), x = lakukan(o, { type: 'tx', tx: b }, { kini: KINI, id: 9000000000001 })
+    assert.equal(x.error, undefined, x.error); assert.equal(x.state.txs[0].katId, 9); assert.match(x.state.txs[0].customKat, nama)
+  }
+  assert.ok(!tebak(lihat(), 'kopi 25rb').namaKat)
+})

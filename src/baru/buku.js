@@ -50,7 +50,7 @@ export const periksa = (s, t) => {
 // baca() di uang.js menebak kategori dengan nomor 1 sampai 9. Di sini nomornya diterjemahkan ke kategori milik akun.
 export const NAMA_KAT = { 1: 'Makan & Minum', 2: 'Transportasi', 3: 'Tagihan & Utilitas', 4: 'Kesehatan', 5: 'Belanja', 6: 'Hiburan', 7: 'Pendidikan', 8: 'Investasi', 9: 'Lainnya' }
 export const katKe = (s, nama) => s.peta[nama] ?? s.peta.Lainnya ?? null
-export const tebak = (s, teks, hari) => { const b = baca(teks, s.dompet, s.aktif, hari); return b.kat == null ? b : { ...b, kat: katKe(s, NAMA_KAT[b.kat]) } }
+export const tebak = (s, teks, hari) => { const b = baca(teks, s.dompet, s.aktif, hari); if (b.kat == null) return b; const kat = katKe(s, NAMA_KAT[b.kat]); return { ...b, kat, ...(b.tipe === 'out' && s.kat.find(k => k.id === kat)?.nama === 'Lainnya' ? { namaKat: b.ket.trim().slice(0, 40) || 'Lainnya' } : {}) } }
 
 export const nilaiPada = (x, tgl) => { const r = [...(x.riwayat || [])].sort((a, b) => a.tgl.localeCompare(b.tgl)); return (r.filter(y => y.tgl <= tgl).at(-1) || r[0] || x).nilai }
 // Posisi di akhir hari `b`: transaksi sesudahnya dibatalkan dari yang terbaru.

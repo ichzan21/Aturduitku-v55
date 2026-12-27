@@ -17,10 +17,10 @@ export class ErrorBoundary extends React.Component {
       <main className="app-boot" data-testid="app-runtime-unavailable">
         <img className="app-boot-logo" src="/icon-192.png" alt="" width="84" height="84" />
         <h1>AturDuitku belum dapat dibuka</h1>
-        <p role="alert">Halaman belum berhasil dimuat. Coba muat ulang.</p>
+        <p role="alert">Coba muat ulang. Catatanmu tetap aman, dan kamu tidak keluar dari akun.</p>
         <button type="button" onClick={() => window.location.reload()}>Muat ulang</button>
         {this.state.error && <details className="app-boot-details">
-          <summary>Detail error</summary>
+          <summary>Detail untuk admin</summary>
           <pre>{String(this.state.error)}</pre>
         </details>}
       </main>

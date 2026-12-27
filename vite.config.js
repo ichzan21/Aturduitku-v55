@@ -1,5 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { readFileSync } from 'node:fs'
+import { splash } from './src/pemuat.js'
 import { firebaseConfig } from './src/firebaseConfig.js'
 
 const appVersion = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12)
@@ -8,6 +10,12 @@ const appVersion = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12)
 
 export default defineConfig({
   plugins: [react(), {
+    name: 'layar-pemuatan',
+    transformIndexHtml: {
+      order: 'pre',
+      handler: html => html.replace('<!--pemuat-->', () => splash).replace('/*pemuat-css*/', () => ['src/baru/lari.css', 'src/pemuat.css'].map(f => readFileSync(f, 'utf8')).join('\n')),
+    },
+  }, {
     name: 'firebase-auth-init',
     generateBundle() {
       this.emitFile({type:'asset',fileName:'firebase-init.json',source:JSON.stringify(firebaseConfig)})

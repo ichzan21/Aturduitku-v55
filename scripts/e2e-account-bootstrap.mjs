@@ -87,7 +87,7 @@ try {
           if(scenario.startsWith("very-slow-cloud")){
             const boot=page.getByTestId("app-boot");
             assert.equal(await boot.getAttribute("data-stage"),"data");
-            assert.equal(await boot.getByText("Pemuatan lebih lama dari biasanya.",{exact:true}).isVisible(),true);
+            assert.equal(await boot.getByText("Lebih lama dari biasanya. Periksa internetmu, lalu coba lagi.",{exact:true}).isVisible(),true);
             const reload=boot.getByRole("button",{name:"Muat ulang",exact:true});
             assert.equal(await reload.isEnabled(),true);
             assert.ok((await reload.boundingBox()).height>=44);

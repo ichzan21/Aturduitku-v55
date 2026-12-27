@@ -22,7 +22,7 @@ const minus = n => n < 0 ? '−' : ''
 export const rp = (n, m = M) => { const v = pas(n, m); return minus(v) + m.simbol + '\u00a0' + angka(v, m.digit, m) }
 const pendek = (v, d) => { const t = v.toFixed(d); return (d ? t.replace(/\.?0+$/, '') : t).replace('.', M.desimal) }
 export const singkat = n => {
-  const a = Math.abs(n), S = bhs === 'en' ? ['K', 'M', 'B'] : [' rb', ' jt', ' M'], x = t => minus(n) + M.simbol + '\u00a0' + t
+  const a = Math.abs(n), S = bhs === 'en' ? ['K', 'M', 'B'] : ['\u00a0rb', '\u00a0jt', '\u00a0M'], x = t => minus(n) + M.simbol + '\u00a0' + t
   if (a >= 1e9) return x(pendek(a / 1e9, 1) + S[2])
   if (a >= 1e6) return x(pendek(a / 1e6, a < 1e7 ? 2 : 1) + S[1])
   if (M.digit) return a >= 1e5 ? x(pendek(a / 1e3, 1) + S[0]) : a >= 1e3 ? x(angka(a, 0)) : rp(n)

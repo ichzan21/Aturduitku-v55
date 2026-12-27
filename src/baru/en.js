@@ -412,4 +412,6 @@ export default {
   'Mulai dari satu catatan.': 'Start with one entry.',
   'WhatsApp': 'WhatsApp',
   'Halaman depan': 'Front page',
+  'Belanja hari ini': 'Spent today',
+  'Skormu muncul setelah ada catatan bulan ini.': 'Your score appears once you have entries this month.',
 }

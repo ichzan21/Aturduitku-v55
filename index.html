@@ -70,119 +70,27 @@
     <link rel="manifest" href="/manifest.json" />
     <title>AturDuitku | AI Budget Planner &amp; Expense Tracker</title>
 
-    <link rel="preload" as="image" href="/icon-192.png?v=rp-cat-20260707" fetchpriority="high" />
+    <link rel="preload" as="image" href="/oyen-kepala.webp" fetchpriority="high" />
+    <link rel="preload" as="font" type="font/woff2" href="/src/baru/assets/jakarta.woff2" crossorigin />
 
     <style>
-      *, *::before, *::after {
-        box-sizing: border-box;
-      }
-      html {
-        min-height: 100%;
-        -webkit-text-size-adjust: 100%;
-        text-size-adjust: 100%;
-      }
-      body {
-        min-height: 100vh;
-        margin: 0;
-        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      }
-      #root {
-        min-height: 100vh;
-      }
-      .boot-splash {
-        background: #1e1040;
-        color: #fff;
-        min-height: 100vh;
-        min-height: 100dvh;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 14px;
-        padding: max(24px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
-        text-align: center;
-      }
-      .boot-logo {
-        width: 86px;
-        height: 86px;
-        border-radius: 24px;
-        object-fit: cover;
-        box-shadow: 0 20px 52px rgba(124,58,237,.46);
-        animation: bootFloat 1.7s ease-in-out infinite;
-      }
-      .boot-title {
-        font-size: 22px;
-        font-weight: 900;
-        letter-spacing: -.4px;
-      }
-      .boot-subtitle {
-        color: #DDD6FE;
-        font-size: 13px;
-        font-weight: 700;
-      }
-      .boot-bar {
-        width: min(210px, 58vw);
-        height: 7px;
-        border-radius: 999px;
-        background: rgba(255,255,255,.14);
-        border: 1px solid rgba(255,255,255,.12);
-        overflow: hidden;
-      }
-      .boot-bar::before {
-        content: "";
-        display: block;
-        width: 76px;
-        height: 100%;
-        border-radius: 999px;
-        background: linear-gradient(90deg, transparent, #C4B5FD, transparent);
-        animation: bootLoad 1.1s ease-in-out infinite;
-      }
-      .boot-note {
-        color: #A78BFA;
-        font-size: 11px;
-        font-weight: 700;
-      }
-      .boot-help {
-        display: none;
-        color: #C4B5FD;
-        font-size: 11px;
-        line-height: 1.55;
-        max-width: 260px;
-      }
-      .boot-reload {
-        margin-top: 2px;
-        padding: 8px 13px;
-        border: 1px solid rgba(255,255,255,.16);
-        border-radius: 999px;
-        background: rgba(255,255,255,.08);
-        color: #fff;
-        font: inherit;
-        font-size: 11px;
-        font-weight: 800;
-        cursor: pointer;
-      }
-      .boot-splash.is-slow .boot-help {
-        display: block;
-      }
-      @keyframes bootFloat {
-        0%,100% { transform: translateY(0) rotate(-2deg); }
-        50% { transform: translateY(-9px) rotate(2deg); }
-      }
-      @keyframes bootLoad {
-        from { transform: translateX(-100%); }
-        to { transform: translateX(280%); }
-      }
+      @font-face { font-family: Jakarta; src: url("/src/baru/assets/jakarta.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+      *, *::before, *::after { box-sizing: border-box; }
+      html { min-height: 100%; }
+      body { min-height: 100vh; margin: 0; font-family: Jakarta, system-ui, sans-serif; }
+      #root { min-height: 100vh; }
+      /*pemuat-css*/
     </style>
     <script>
+      try { if (localStorage.getItem("aturduitku_lang") === "en") document.documentElement.dataset.bahasa = "en"; } catch (e) {}
       window.onerror = function(msg, src, line) {
         var root = document.getElementById("root");
         var stillBooting = root && root.querySelector(".boot-splash");
         if (!stillBooting || document.documentElement.dataset.appReady === "1") return false;
-        root.innerHTML = '<div style="min-height:100vh;background:#1e1040;color:#fff;padding:24px;font-family:monospace">'
-          + '<h2 style="color:#f87171">AturDuitku belum dapat dibuka</h2>'
-          + '<p style="color:#fca5a5;margin:8px 0">' + msg + "</p>"
-          + '<p style="color:#888;font-size:12px">' + src + " line:" + line + "</p>"
-          + '<button onclick="location.reload()" style="margin-top:16px;padding:10px 20px;background:#6d28d9;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:14px">Muat Ulang</button></div>';
+        root.innerHTML = '<main class="app-boot"><img class="app-boot-logo" src="/icon-192.png" alt="" width="84" height="84" />'
+          + '<h1>AturDuitku belum dapat dibuka</h1><p role="alert">Coba muat ulang. Catatanmu tetap aman, dan kamu tidak keluar dari akun.</p>'
+          + '<button type="button" onclick="location.reload()">Muat ulang</button><details class="app-boot-details"><summary>Detail untuk admin</summary><pre></pre></details></main>';
+        root.querySelector("pre").textContent = msg + "\n" + src + ":" + line;
         return false;
       };
       window.addEventListener("unhandledrejection", function(e) {
@@ -193,20 +101,10 @@
   </head>
   <body>
     <div id="root">
-      <div class="boot-splash" lang="id">
-        <img class="boot-logo" src="/icon-192.png?v=rp-cat-20260707" alt="AturDuitku" />
-        <div class="boot-title">AturDuitku</div>
-        <div class="boot-subtitle">Menyiapkan dashboard keuanganmu...</div>
-        <div class="boot-bar" aria-hidden="true"></div>
-        <div class="boot-note">Sinkronisasi cloud berjalan otomatis</div>
-        <div class="boot-help">
-          Kalau lebih dari beberapa detik, cek koneksi atau muat ulang halaman.
-          <br />
-          <button class="boot-reload" onclick="location.reload()">Muat ulang</button>
-        </div>
-      </div>
+      <!--pemuat-->
     </div>
     <script>
+      try { document.querySelector(".adeganM").getAnimations({ subtree: true }).forEach(function (a) { a.startTime = 0; }); } catch (e) {}
       setTimeout(function () {
         var splash = document.querySelector(".boot-splash");
         if (splash) splash.classList.add("is-slow");

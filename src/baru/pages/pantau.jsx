@@ -2,10 +2,10 @@ import { T } from '../bahasa.js'
 import { useMemo, useState } from 'react'
 import { Calculator, Check, Flame, Pencil, Plus, Trash2 } from 'lucide-react'
 import { Panggung } from '../App.jsx'
-import { Bar, ChevronLeft, ChevronRight, Ikon, Laci, Kosong, Oyen, Pilih, Tombol, Uang, rona, useApp, useUang } from '../ui.jsx'
+import { Bar, ChevronLeft, ChevronRight, Ikon, Laci, Kosong, Oyen, Pilih, Skor, Tombol, Uang, rona, useApp, useUang } from '../ui.jsx'
 import { Kurva, Percik } from '../grafik.jsx'
 import { bulan, bulat, dari, geser, geserBulan, hariKe, iso, namaBulan, persen, selisih, tgl } from '../uang.js'
-import { jejakHarta, jumlah, label, menurutTempo, porsi, sisaWaktu, tagihanBudget, terbuka } from '../buku.js'
+import { jejakHarta, jumlah, menurutTempo, porsi, sisaWaktu, tagihanBudget, terbuka } from '../buku.js'
 // Bukan paylater atau kartu kredit.
 const BIASA = ['Lainnya', 'Pinjaman Teman']
 
@@ -33,7 +33,7 @@ export function Aset() {
       <Laci judul={<>{T`Komposisi`}</>}><div className="tumpuk" onPointerLeave={() => setI(null)}>{b.map(([n, v, c, ke], j) => <button type="button" key={n} style={{ flexGrow: v / t, background: `var(${c})`, opacity: i == null || i === j ? 1 : .35 }} aria-label={`${n} ${U(v)}`} onPointerEnter={() => setI(j)} onFocus={() => setI(j)} onBlur={() => setI(null)} onClick={() => ke && go(ke)} />)}</div>
       <ul className="legenda">{b.map(([n, v, c, ke], j) => <li key={n} className={i === j ? 'pilih' : ''} onPointerEnter={() => setI(j)} onPointerLeave={() => setI(null)}><i style={{ background: `var(${c})` }} /><span>{ke ? <button type="button" className="tautan" onClick={() => go(ke)}>{n}</button> : n}</span><b>{U(v)}</b><small>{persen(v / t * 100)}</small></li>)}{r.utang > 0 && <li><i className="kos" /><span><button type="button" className="tautan" onClick={() => go('utang')}>{T`Utang`}</button></span><b className="out">−{U(r.utang)}</b><small /></li>}</ul></Laci>
       <div className="dua lebar"><Laci judul={<>{T`Aset tetap`}</>}>{s.aset.map(x => { const j = x.riwayat || [], b = j.length > 1 ? x.nilai - j[0].nilai : 0; return <article className="olah asetnya" key={x.id}><div><b>{x.nama}</b><small className={b < 0 ? 'out' : b > 0 ? 'in' : ''}>{x.ket && `${x.ket}. `}{b ? b > 0 ? T`naik ${u(b)} (${persen(porsi(b, j[0].nilai))})` : T`turun ${u(-b)} (${persen(porsi(-b, j[0].nilai))})` : T`${Math.round(porsi(x.nilai, r.aset))}% dari aset tetap`}</small></div>{j.length > 1 && <Percik data={j.map(y => y.nilai)} warna={b < 0 ? 'var(--merah)' : 'var(--hijau)'} />}<strong>{D(x.nilai)}</strong><div className="alat"><button type="button" className="bulat" aria-label={T`Ubah ` + x.nama} onClick={() => buka('form', { di: 'aset', edit: x })}><Pencil size={18} /></button><button type="button" className="bulat" aria-label={T`Hapus ` + x.nama} onClick={() => tanya({ judul: T`Hapus ${x.nama}?`, isi: T`Nilainya tidak lagi dihitung di kekayaan bersih.`, ya: T`Hapus aset`, aksi: () => act({ type: 'buang', di: 'aset', id: x.id }, T`${x.nama} dihapus`) })}><Trash2 size={18} /></button></div></article> })}{!s.aset.length && <Kosong kecil judul={T`Belum ada aset tetap`} gaya="save">{T`Tambahkan emas, kendaraan, atau elektronik.`}</Kosong>}</Laci>
-        <Laci judul={<>{T`Skor keuangan`}</>}><p className="angka">{r.skor}<small>{T` dari 100, ${label(r.skor).toLowerCase()}`}</small></p>{r.bagian.map(x => <div className="brs" key={x.nama}><span>{x.nama}<b>{x.nilai}</b></span><Bar tipis n={x.nilai} /><small>{x.ket}</small></div>)}</Laci></div></div></>
+        <Laci judul={<>{T`Skor keuangan`}</>}><Skor rinci /></Laci></div></div></>
 }
 
 export function Utang() {

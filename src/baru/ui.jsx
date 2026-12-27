@@ -2,6 +2,7 @@ import { T } from './bahasa.js'
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BadgeCheck, Banknote, BookOpen, Bus, Car, ChevronLeft, ChevronRight, CreditCard, Delete, Film, Gift, HandCoins, HeartPulse, House, Landmark, Laptop, Mail, Pencil, PiggyBank, Plane, Receipt, Scale, Shapes, Shield, ShoppingBag, Smartphone, Sparkles, Star, Trash2, TrendingUp, Utensils, Wallet, X } from 'lucide-react'
 import { angka, bulan, dari, geserBulan, hariKe, hitung, iso, namaBulan, periodeKini, rp, singkat, geser, tempel, tgl, uangKini } from './uang.js'
+import { label } from './buku.js'
 import { Geser } from './gerak.jsx'
 import cheer from './assets/mascot-cheer.webp'
 import guide from './assets/mascot-guide.webp'
@@ -171,3 +172,9 @@ export function useSeret(onLepas) {
 }
 export const useLebar = () => { const ref = useRef(), [w, setW] = useState(0); useLayoutEffect(() => { const ro = new ResizeObserver(([e]) => setW(e.contentRect.width)); ro.observe(ref.current); return () => ro.disconnect() }, []); return [ref, w] }
 export { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, BadgeCheck, Sparkles, X, ChevronLeft, ChevronRight }
+
+// Skor baru berarti kalau sudah ada catatan. Akun kosong tidak dinilai.
+export const Skor = ({ rinci }) => {
+  const { r } = useApp()
+  return !r.tx.length ? <p>{T`Skormu muncul setelah ada catatan bulan ini.`}</p> : <><p className="angka">{r.skor}<small>{T` dari 100, ${label(r.skor).toLowerCase()}`}</small></p>{r.bagian.map(b => <div className="brs" key={b.nama}><span>{b.nama}<b>{b.nilai}</b></span><Bar tipis n={b.nilai} />{rinci && <small>{b.ket}</small>}</div>)}</>
+}

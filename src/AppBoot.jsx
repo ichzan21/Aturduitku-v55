@@ -1,15 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
+import { KATA, adegan, samakan } from './pemuat.js';
 
-const stageLabels = {
-  app: 'Membuka AturDuitku...',
-  auth: 'Memeriksa sesi login...',
-  data: 'Memuat data keuangan dari server...',
-};
+const ISI = { __html: adegan };
 
 export default function AppBoot({ stage = 'app' }) {
   const [slow, setSlow] = useState(false);
   const [online, setOnline] = useState(() => navigator.onLine);
+  const scene = useRef(null);
+  const kata = KATA[document.documentElement.dataset.bahasa === 'en' ? 'en' : 'id'];
+  useLayoutEffect(() => samakan(scene.current), []);
   useEffect(() => {
     // Count from navigation, including time spent loading the application chunk.
     const timer = setTimeout(() => setSlow(true), Math.max(0, 8000 - performance.now()));
@@ -24,15 +24,14 @@ export default function AppBoot({ stage = 'app' }) {
   }, []);
   return (
     <main className="app-boot" data-testid="app-boot" data-stage={stage}>
-      <img className="app-boot-logo" src="/icon-192.png" alt="" width="84" height="84" />
+      <div className="adeganM" ref={scene} aria-hidden="true" dangerouslySetInnerHTML={ISI} />
       <h1>AturDuitku</h1>
-      <p role="status" aria-live="polite">{online ? stageLabels[stage] : 'Koneksi internet terputus.'}</p>
-      <div className="app-boot-progress" aria-hidden="true"><span /></div>
+      <p role="status">{online ? kata[stage] : kata.luring}</p>
       <div className="app-boot-help">
         {(slow || !online) && <>
-          <p>{online ? 'Pemuatan lebih lama dari biasanya.' : 'Sambungkan internet, lalu coba lagi.'}</p>
-          <p className="app-boot-safe">Muat ulang tidak menghapus data atau keluar dari akun.</p>
-          <button type="button" onClick={() => window.location.reload()}><RefreshCw size={17} aria-hidden="true" />Muat ulang</button>
+          <p>{online ? kata.lama : kata.sambung}</p>
+          <p>{kata.aman}</p>
+          <button type="button" onClick={() => window.location.reload()}><RefreshCw size={17} aria-hidden="true" />{kata.ulang}</button>
         </>}
       </div>
     </main>

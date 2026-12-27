@@ -117,6 +117,12 @@ uji('data yang tidak dikenal tampilan tetap utuh setelah menyimpan', { data: { .
 
 uji('sapaan tanpa nama tidak menggantung', { data: akun({ name: '' }) }, async t => { await t.ke('home'); assert.equal(await t.p.locator('.salam').innerText(), 'Selamat pagi') })
 
+const baru = () => akun({ txs: [], budgets: akun().budgets.map(b => ({ ...b, alokasi: '0', sub: [] })), utang: [], goals: [], amplop: [], budgetPeriods: undefined })
+uji('pengguna baru tanpa budget: tidak divonis lewat jatah atau diberi skor', { data: baru(), lebar: 390, hp: true }, async t => {
+  await t.ke('home'); await t.ada('Belanja hari ini'); await t.ada('Skormu muncul setelah ada catatan bulan ini.'); await t.p.locator('main form input').first().fill('uji simpan 1000 bca'); await t.tekan('Simpan')
+  const d = await t.tersimpan(1), x = baruTx(d); assert.equal(N(x.jml), 1000); assert.equal(x.customKat, 'Uji simpan'); assert.equal(await t.p.getByText('Hari ini lewat jatah').count(), 0); assert.match(await t.p.locator('main h1').innerText(), /Belanja hari ini\s*Rp\s*1\.000/)
+})
+
 const orang = [['a', 'Rina', 'pending_review'], ['b', 'Bayu', 'approved'], ['c', 'Citra', 'rejected']].map(([k, n, s]) => ({ uid: k.repeat(24), displayName: n, email: n.toLowerCase() + '@example.invalid', approvalStatus: s, role: 'user', createdAt: '2026-12-20T03:00:00Z', lastLoginAt: '2026-12-26T03:00:00Z', authProvider: 'password', buyerEmail: '', orderId: 'ORD-' + k }))
 const kirim = [], admin = (j, { cara, jalur, cari, isi }) => {
   if (cara === 'POST') kirim.push({ jalur, ...isi })

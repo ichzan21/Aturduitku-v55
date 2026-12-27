@@ -2,14 +2,14 @@ import { T } from '../bahasa.js'
 import { Fragment, useMemo, useState } from 'react'
 import { ArrowRight, ArrowUpDown, Eye, EyeOff } from 'lucide-react'
 import { Panggung } from '../App.jsx'
-import { Bar, Baris, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronRight, Kosong, Laci, Oyen, Tombol, Uang, useApp, useUang } from '../ui.jsx'
+import { Bar, Baris, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronRight, Kosong, Laci, Oyen, Skor, Tombol, Uang, useApp, useUang } from '../ui.jsx'
 import { Garis, Jejak, Percik } from '../grafik.jsx'
 import { Tumpukan } from '../kartu.jsx'
 import { Pasang } from '../akun.jsx'
 import { Ketik } from '../oyen.jsx'
 import { temuan } from '../temuan.js'
 import { geser, geserBulan, iso, namaBulan, periode, selisih, tgl } from '../uang.js'
-import { jejakHarta, jumlah, label, menurutTempo, rekap, sisaWaktu, terbuka, urut } from '../buku.js'
+import { jejakHarta, jumlah, menurutTempo, rekap, sisaWaktu, terbuka, urut } from '../buku.js'
 import { tampak, urutHome } from '../data.js'
 
 export function DompetKulit({ gaya }) {
@@ -47,11 +47,11 @@ export default function Home() {
     terbaru: <Laci className="sedang" aksi={<button type="button" className="tautan" onClick={() => go('transaksi')}>{T`Lihat semua`}<ArrowRight size={16} /></button>} warna="sky" judul={<>{T`Terbaru`}</>}>{urut(s.tx).slice(0, 5).map(t => <Baris key={t.id} t={t} tanggal />)}{!s.tx.length && <Kosong kecil judul={T`Belum ada transaksi`} gaya="wave">{T`Ketik satu di kolom atas.`}</Kosong>}</Laci>,
     budget: <Laci aksi={<button type="button" className="tautan" onClick={() => go('budget')}>{T`Atur`}</button>} warna="pink" judul={<>{T`Budget terpakai`}</>}>{awas.map(k => <button type="button" className="brs" key={k.id} onClick={() => go('budget')}><span>{k.nama}<b>{Math.round(k.pakai / k.alokasi * 100)}%</b></span><Bar tipis n={k.pakai / k.alokasi * 100} warna={k.pakai > k.alokasi ? 'var(--merah)' : k.pakai / k.alokasi >= .8 ? 'var(--c2)' : undefined} /></button>)}{!awas.length && <Kosong kecil judul={T`Budget belum diatur`}>{T`Atur budget dulu supaya jatahnya bisa dipantau.`}</Kosong>}</Laci>,
     tagihan: tampak(s, 'utang') && <Laci warna="coral" aksi={<button type="button" className="tautan" onClick={() => go('utang')}>{T`Bayar`}</button>} judul={<>{T`Tagihan terdekat`}</>}><ul className="cek">{tagih.map(x => <li key={x.id}><span><b>{x.nama}</b><small>{sisaWaktu(x.tempo, kini)}{x.jenis !== 'utang' && T`, uang masuk`}</small></span><b>{u(x.jml - x.bayar)}</b></li>)}</ul>{!tagih.length && <Kosong kecil judul={T`Tidak ada tagihan`} gaya="cheer">{T`Napas dulu, semua sudah beres.`}</Kosong>}</Laci>,
-    skor: <Laci warna="mint" aksi={tampak(s, 'habit') && <button type="button" className="tautan" onClick={() => go('habit')}>{T`Quest ${h.hariIni}/${h.semua}`}</button>} judul={<>{T`Skor keuangan`}</>}><p className="angka">{r.skor}<small>{T` dari 100, ${label(r.skor).toLowerCase()}`}</small></p>{r.bagian.map(b => <div className="brs" key={b.nama}><span>{b.nama}<b>{b.nilai}</b></span><Bar tipis n={b.nilai} /></div>)}</Laci>,
+    skor: <Laci warna="mint" aksi={tampak(s, 'habit') && <button type="button" className="tautan" onClick={() => go('habit')}>{T`Quest ${h.hariIni}/${h.semua}`}</button>} judul={<>{T`Skor keuangan`}</>}><Skor /></Laci>,
   }
   return <><Panggung><div className="depan"><div className="kiri">
     <p className="salam">{s.nama ? T`Selamat ${T(jam < 11 ? 'pagi' : jam < 15 ? 'siang' : jam < 18 ? 'sore' : 'malam')}, ${s.nama}` : T`Selamat ${T(jam < 11 ? 'pagi' : jam < 15 ? 'siang' : jam < 18 ? 'sore' : 'malam')}`}</p>
-    <h1>{r.aman < 0 ? T`Hari ini lewat jatah` : T`Hari ini aman belanja`}<strong><Uang n={Math.abs(r.aman)} /></strong></h1>
+    <h1>{!r.alokasi ? T`Belanja hari ini` : r.aman < 0 ? T`Hari ini lewat jatah` : T`Hari ini aman belanja`}<strong><Uang n={r.alokasi ? Math.abs(r.aman) : r.pakaiHariIni} /></strong></h1>
     <p className="sub">{r.alokasi ? <>{T`Jatah hari ini ${U(r.jatah)}${r.pakaiHariIni > 0 && <>{T`, sudah terpakai ${u(r.pakaiHariIni)}`}</>}. Sisa budget ${u(r.sisa)} untuk ${r.hariSisa} hari.`}</> : <>{T`Atur budget dulu supaya jatah harianmu bisa dihitung. `}<button type="button" className="tautan" onClick={() => go('budget')}>{T`Atur budget`}</button></>}</p>
     <Ketik />
     <Jejak hari={hari} nilai={nilai} kini={kini} onPilih={d => buka('daftar', { judul: tgl(d, true), saring: t => t.tgl === d })} /></div>
