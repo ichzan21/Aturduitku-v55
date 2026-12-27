@@ -7,11 +7,11 @@ import { canonicalExpenseCategory } from '../transactionCategory.js'
 import { bulat, geser, iso, pas, periodeKini, persen, rp, singkat, tgl, uangKini } from './uang.js'
 import { Banyak, Cerita, Mutasi } from './catat.jsx'
 import { Cek, Mata } from './cek.jsx'
-import { katKe, pengaruh, riwayat, urut, jumlah } from './buku.js'
+import { katKe, pengaruh, riwayat, timbang, urut, jumlah } from './buku.js'
 import { BAGIAN, PENYEDIA, urutHome, WARNA } from './data.js'
 import { Muka, RUPA, rupa } from './kartu.jsx'
 import { Analisis } from './oyen.jsx'
-import { arahTx, Bar, Baris, Chip, Ikon, Isian, Kelompok, Kosong, Logo, MEREK, Nominal, Pilih, PilihDompet, PilihIkon, Saklar, Sheet, Tanggal, Tombol, merekDari, rinci, useApp, useSeret, useUang } from './ui.jsx'
+import { arahTx, Bar, Baris, Chip, Ikon, Isian, Kelompok, Kosong, Logo, MEREK, Nominal, Oyen, Pilih, PilihDompet, PilihIkon, Saklar, Sheet, Tanggal, Tombol, merekDari, rinci, useApp, useSeret, useUang } from './ui.jsx'
 
 // Nominal cepat: K(1) setara 25 ribu rupiah di mata uang yang dipakai.
 export const K = n => n * uangKini().unit
@@ -161,6 +161,17 @@ function Daftar({ tutup, judul, saring }) {
   const { s } = useApp(), { U } = useUang(), a = urut(s.tx.filter(saring)), out = jumlah(a.filter(t => t.tipe === 'out')), masuk = jumlah(a.filter(t => t.tipe === 'in'))
   return <Sheet judul={judul} lebar={600} onClose={tutup}>{a.length ? <><p className="dampak">{out > 0 && <>{T`Keluar ${<b>{U(out)}</b>} `}</>}{masuk > 0 && <>{T`Masuk ${<b>{U(masuk)}</b>}`}</>}</p>{a.map(t => <Baris key={t.id} t={t} tanggal />)}</> : <Kosong judul={T`Tidak ada transaksi`}>{T`Belum ada catatan untuk bagian ini.`}</Kosong>}</Sheet>
 }
+// Menimbang satu belanja sebelum dibeli: geser harganya, jatah harian ikut berubah.
+function Timbang({ tutup }) {
+  const { s, r, buka } = useApp(), { u, D } = useUang(), [p, setP] = useState(K(20)), jml = p || 0, x = timbang(r, jml), atas = Math.max(K(80), Math.ceil(Math.max(r.sisa * 1.3, r.jatah * 2) / K(2)) * K(2)), akhir = r.hariSisa === 1
+  const kata = { saldo: ['think', T`Belum bisa`, T`Saldo semua dompetmu ${u(r.likuid)}, masih kurang ${u(jml - r.likuid)}.`], lewat: ['think', T`Saldonya cukup, budgetnya tidak`, T`Budget periode ini akan lewat ${u(-x.sisa)}. Kalau tidak mendesak, jadikan goal dulu.`], ketat: ['guide', T`Bisa, tapi hari berikutnya ketat`, akhir ? T`Sisa budget setelahnya ${u(x.sisa)}.` : T`Jatahmu tinggal ${u(x.jatah)} per hari untuk ${x.hari} hari.`], aman: ['cheer', T`Boleh, masih aman`, akhir ? T`Sisa budget setelahnya ${u(x.sisa)}.` : T`Jatahmu masih ${u(x.jatah)} per hari untuk ${x.hari} hari.`], tanpa: ['save', T`Saldonya cukup`, T`Atur budget dulu supaya dampaknya ke jatah harian kelihatan.`] }[x.st]
+  const catat = <Tombol jenis={x.st === 'aman' || x.st === 'tanpa' ? 'utama' : 'garis'} disabled={!jml || x.st === 'saldo'} onClick={() => buka('tx', { isi: { tipe: 'out', jml, dompet: s.aktif } })}>{T`Catat belanja`}</Tombol>, goal = <Tombol jenis={x.st === 'aman' || x.st === 'tanpa' ? 'garis' : 'utama'} disabled={!jml} onClick={() => buka('form', { di: 'goals', isi: { target: jml } })}>{T`Jadikan goal`}</Tombol>, maks = Math.max(x.biasa, 1)
+  return <Sheet judul={T`Boleh beli?`} kelas="timbang" onClose={tutup} aksi={<>{goal}{catat}</>}>
+    <div className={'sapa v-' + x.st} role="status"><Oyen gaya={kata[0]} key={kata[0]} className="lompat2" /><p><b>{kata[1]}</b>{kata[2]}</p></div>
+    <Isian label={T`Harganya`}><Nominal label={T`Harganya`} nilai={p} onUbah={setP} /></Isian>
+    <input type="range" aria-label={T`Geser harga`} aria-valuetext={rp(jml)} min="0" max={atas} step={atas / 100} value={Math.min(jml, atas)} onChange={e => setP(bulat(+e.target.value))} />
+    {r.alokasi > 0 && !akhir && <><h3>{T`Jatah per hari mulai besok`}</h3><div className="banding"><div><span>{T`Kalau tidak beli`}</span><Bar n={x.biasa / maks * 100} warna="var(--ink2)" /><b>{D(x.biasa)}</b></div><div><span>{T`Kalau beli`}</span><Bar n={x.st === 'lewat' ? 0 : x.jatah / maks * 100} warna={x.st === 'aman' ? 'var(--c3)' : 'var(--c2)'} /><b>{D(x.jatah)}</b></div></div></>}</Sheet>
+}
 function Cicilan({ tutup }) {
   const [p, setP] = useState(K(240)), [b, setB] = useState(2), [n, setN] = useState(12), { r } = useApp()
   const bunga = pas((p || 0) * b / 100 * n), per = pas(((p || 0) + bunga) / n), porsi = r.masuk ? per / r.masuk * 100 : null
@@ -182,4 +193,4 @@ function Susun({ tutup }) {
   return <Sheet judul={T`Atur urutan dashboard`} onClose={tutup} aksi={<><Tombol jenis="garis" onClick={() => pasang(null)}>{T`Urutan awal`}</Tombol><Tombol onClick={tutup}>{T`Selesai`}</Tombol></>}><p>{T`Seret pegangannya atau pakai panah. Tidak ada yang dihapus, hanya urutannya yang berubah.`}</p>
     <ol className="susun">{a.map((k, i) => <li key={k} data-tujuan={k}><span className="pegang" {...seret(k)}><GripVertical size={20} aria-hidden /></span><b>{T(BAGIAN[k])}</b><button type="button" className="bulat" aria-label={T`Naikkan ${T(BAGIAN[k])}`} disabled={!i} onClick={() => pindah(k, i - 1)}><ArrowUp size={18} /></button><button type="button" className="bulat" aria-label={T`Turunkan ${T(BAGIAN[k])}`} disabled={i === a.length - 1} onClick={() => pindah(k, i + 1)}><ArrowDown size={18} /></button></li>)}</ol></Sheet>
 }
-export const LEMBAR = { susun: Susun, analisis: Analisis, tx: Tx, impor: Banyak, mutasi: Mutasi, cerita: Cerita, cek: Cek, mata: Mata, dompet: Dompet, cocok: Cocok, riwayat: Riwayat, pindah: Pindah, form: Form, sub: Sub, daftar: Daftar, cicilan: Cicilan, salin: Salin, tanya: Tanya }
+export const LEMBAR = { susun: Susun, analisis: Analisis, tx: Tx, impor: Banyak, mutasi: Mutasi, cerita: Cerita, cek: Cek, mata: Mata, dompet: Dompet, cocok: Cocok, riwayat: Riwayat, pindah: Pindah, form: Form, sub: Sub, daftar: Daftar, cicilan: Cicilan, timbang: Timbang, salin: Salin, tanya: Tanya }

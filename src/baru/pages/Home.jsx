@@ -1,6 +1,6 @@
 import { T } from '../bahasa.js'
 import { Fragment, useMemo, useState } from 'react'
-import { ArrowRight, ArrowUpDown, Eye, EyeOff } from 'lucide-react'
+import { ArrowRight, ArrowUpDown, Eye, EyeOff, Scale } from 'lucide-react'
 import { Panggung } from '../App.jsx'
 import { Bar, Baris, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronRight, Kosong, Laci, Oyen, Skor, Tombol, Uang, useApp, useUang } from '../ui.jsx'
 import { Garis, Jejak, Percik } from '../grafik.jsx'
@@ -41,7 +41,7 @@ export default function Home() {
       <button type="button" className="f-lilac" onClick={() => go('aset')}><span>{T`Kekayaan bersih`}</span><b>{D(r.bersihTotal)}</b><Percik data={harta.map(x => x.v)} /><small>{sejak >= 0 ? T`naik ${u(sejak)} bulan ini` : T`turun ${u(-sejak)} bulan ini`}</small></button>
         <button type="button" className="cekbtn" onClick={() => buka('cek')}><Oyen gaya={sudahCek ? 'cheer' : 'guide'} /><span><b>{sudahCek ? T`Sudah dicek bulan ini` : T`Cek tiga angka`}</b><small>{sudahCek ? T`Lihat lagi` : T`Sekali sebulan, satu menit`}</small></span></button></div>,
     tempat: tempat.length > 1 && <Laci className="penuh" warna="lilac" aksi={<button type="button" className="tautan" onClick={() => go('aset')}>{T`Buka Aset`}<ArrowRight size={16} /></button>} judul={<>{T`Uangmu ada di mana`}</>}>
-        <div className="pita">{tempat.map(([k, n, v, c]) => <button type="button" tabIndex={-1} aria-hidden key={k} style={{ flexGrow: Math.max(v / total, .001), '--c': `var(${c})` }} onClick={() => go(k)} />)}</div><div className="pitak">{tempat.map(([k, n, v, c]) => <button type="button" key={k} style={{ '--c': `var(${c})` }} onClick={() => go(k)}><i />{n}<b>{u(v)}</b><small>{Math.round(v / total * 100)}%</small></button>)}</div></Laci>,
+        <div className="pita">{tempat.filter(t => t[2] > 0).map(([k, n, v, c]) => <button type="button" tabIndex={-1} aria-hidden key={k} style={{ flexGrow: Math.max(v / total, .001), '--c': `var(${c})` }} onClick={() => go(k)} />)}</div><div className="pitak">{tempat.map(([k, n, v, c]) => <button type="button" key={k} style={{ '--c': `var(${c})` }} onClick={() => go(k)}><i />{n}<b>{u(v)}</b><small>{Math.round(v / total * 100)}%</small></button>)}</div></Laci>,
     arus: <Laci className="lega" warna="sky" aksi={<select id="bulan" aria-label={T`Bulan arus kas`} value={ym} onChange={e => setYm(e.target.value)}>{Array.from({ length: 6 }, (_, i) => geserBulan(r.ym, -i)).map(m => <option key={m} value={m}>{namaBulan(m)}</option>)}</select>} judul={<>{T`Arus kas`}</>}>
         <div className="kunci2"><span><i className="gm" />{T`Masuk${<b>{U(rk.masuk)}</b>}`}</span><span><i className="gk" />{T`Keluar${<b>{U(rk.keluar)}</b>}`}</span>{rk.nabung > 0 && <span>{T`Ditabung${<b>{U(rk.nabung)}</b>}`}</span>}<span>{T`Selisih${<b>{U(rk.bersih)}</b>}`}</span></div><Garis data={rk.data} nama={[T`Masuk`, T`Keluar`]} /></Laci>,
     terbaru: <Laci className="sedang" aksi={<button type="button" className="tautan" onClick={() => go('transaksi')}>{T`Lihat semua`}<ArrowRight size={16} /></button>} warna="sky" judul={<>{T`Terbaru`}</>}>{urut(s.tx).slice(0, 5).map(t => <Baris key={t.id} t={t} tanggal />)}{!s.tx.length && <Kosong kecil judul={T`Belum ada transaksi`} gaya="wave">{T`Ketik satu di kolom atas.`}</Kosong>}</Laci>,
@@ -54,6 +54,7 @@ export default function Home() {
     <h1>{!r.alokasi ? T`Belanja hari ini` : r.aman < 0 ? T`Hari ini lewat jatah` : T`Hari ini aman belanja`}<strong><Uang n={r.alokasi ? Math.abs(r.aman) : r.pakaiHariIni} /></strong></h1>
     <p className="sub">{r.alokasi ? <>{T`Jatah hari ini ${U(r.jatah)}${r.pakaiHariIni > 0 && <>{T`, sudah terpakai ${u(r.pakaiHariIni)}`}</>}. Sisa budget ${u(r.sisa)} untuk ${r.hariSisa} hari.`}</> : <>{T`Atur budget dulu supaya jatah harianmu bisa dihitung. `}<button type="button" className="tautan" onClick={() => go('budget')}>{T`Atur budget`}</button></>}</p>
     <Ketik />
+    <button type="button" className="chip bolehbtn" onClick={() => buka('timbang')}><Scale size={17} aria-hidden />{T`Mau beli sesuatu? Cek dulu`}</button>
     <Jejak hari={hari} nilai={nilai} kini={kini} onPilih={d => buka('daftar', { judul: tgl(d, true), saring: t => t.tgl === d })} /></div>
     <div className="kanan"><Temuan a={kata} i={ik} setI={setKe} /><DompetKulit gaya={kata[ik].gaya} /></div></div></Panggung>
     <div className="lantai"><Pasang /><div className="papan">{urutHome(s).map(k => bagian[k] && <Fragment key={k}>{bagian[k]}</Fragment>)}</div>

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { keBaru } from '../src/baru/jembatan.js'
-import { anggaran, jumlah, katSemua, luarBudget, perKat, porsi, rekap, ringkas, sisaWaktu, teratas } from '../src/baru/buku.js'
-import { bacaPeriode } from '../src/baru/temuan.js'
+import { anggaran, jumlah, katSemua, luarBudget, perKat, porsi, rekap, ringkas, sisaWaktu, teratas, timbang } from '../src/baru/buku.js'
+import { bacaPeriode, halamanDari, pertanyaan } from '../src/baru/temuan.js'
 import { akun, KINI } from './data-uji.mjs'
 
 const s = keBaru(akun(), {}, KINI), des = rekap(s.tx, '2026-12-01', '2026-12-31')
@@ -35,4 +35,19 @@ test('porsi tidak membagi dengan nol', () => { assert.deepEqual([porsi(5, 0), po
 test('PDF bulanan: rincian pengeluaran dan tabungan harian cocok dengan totalnya', async () => {
   const { dataBulanan } = await import('../src/baru/laporanPdf.js'), x = dataBulanan(s, '2026-12')
   assert.equal(jumlah(x.keluar, k => k.belanja), x.r.keluar); assert.equal(jumlah(x.harian, d => d.c), x.r.nabung)
+})
+test('boleh beli: saldo, budget, dan jatah harian ikut ditimbang', () => {
+  const r = { likuid: 1000000, alokasi: 900000, sisa: 500000, hariSisa: 6, jatah: 83000 }
+  assert.deepEqual(timbang(r, 100000), { st: 'aman', sisa: 400000, hari: 5, jatah: 80000, biasa: 100000 })
+  assert.equal(timbang(r, 400000).st, 'ketat'); assert.equal(timbang(r, 400000).jatah, 20000)
+  assert.deepEqual([timbang(r, 600000).st, timbang(r, 600000).sisa], ['lewat', -100000])
+  assert.equal(timbang(r, 1000001).st, 'saldo'); assert.equal(timbang({ ...r, alokasi: 0, sisa: 0 }, 100000).st, 'tanpa')
+})
+test('pertanyaan Oyen mengikuti catatan pengguna', () => {
+  const a = pertanyaan(s, ringkas(s, KINI)); assert.ok(a.length >= 2 && a.length <= 3)
+  assert.match(a[0], /Investasi/); assert.ok(a.some(x => /Motor/.test(x)))
+})
+test('jawaban Oyen menunjuk halaman yang dibahas, paling banyak dua', () => {
+  assert.deepEqual(halamanDari('Cek **budget** makan dulu. Budget itu hampir habis, lalu isi goal Liburan. Laporan nanti.'), ['budget', 'goals'])
+  assert.deepEqual(halamanDari('Halo, ada yang bisa kubantu?'), [])
 })

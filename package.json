@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "check:secrets": "node scripts/check-secrets.mjs",
-    "test:tampilan": "node --test scripts/hitungan.test.mjs scripts/jembatan.test.mjs scripts/pembukuan.test.mjs scripts/perangkat.test.mjs scripts/impor-mutasi.test.mjs scripts/terjemahan.test.mjs",
+    "test:tampilan": "node --test scripts/gemini.test.mjs scripts/hitungan.test.mjs scripts/jembatan.test.mjs scripts/pembukuan.test.mjs scripts/perangkat.test.mjs scripts/impor-mutasi.test.mjs scripts/terjemahan.test.mjs",
     "test:e2e:tampilan": "node scripts/e2e-tampilan.mjs",
     "test:ledger": "node scripts/finance-ledger.test.mjs",
     "test:money-entry": "node scripts/money-entry-regression.test.mjs",

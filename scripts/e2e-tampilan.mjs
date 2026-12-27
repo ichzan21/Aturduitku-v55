@@ -102,6 +102,13 @@ uji('ganti bahasa dan mata uang tampilan', { data: akun() }, async t => {
 uji('Oyen memakai AI server dan bisa mencatat', { data: akun(), ai: () => 'Uangmu aman bulan ini.' }, async t => {
   await t.ke('home'); await t.p.getByRole('button', { name: /Dokter Keuangan|Tanya Oyen/ }).filter({ visible: true }).first().click(); const i = t.L().getByRole('textbox'); await i.fill('menurutmu bagaimana kondisiku secara umum?'); await i.press('Enter'); await t.ada('Uangmu aman bulan ini.'); assert.ok(t.akun.permintaan.some(r => r.jalur === '/api/ai/cloudflare'))
 })
+uji('Oyen: pertanyaan dari catatan dan tombol ke halaman yang dibahas', { data: akun(), lebar: 390, hp: true, ai: () => 'Budget Investasi tinggal sedikit. Atur lagi **budget** itu.' }, async t => {
+  await t.ke('home'); await t.p.getByRole('button', { name: 'Tanya Oyen', exact: true }).first().click(); await t.tekan('Kenapa budget Investasi cepat habis?', t.L()); await t.ada('tinggal sedikit'); await t.tekan('Buka Budget', t.L()); await t.tanpaLembar(); assert.equal(await t.p.evaluate(() => location.hash), '#budget')
+})
+uji('boleh beli: jawabannya berubah, lalu jadi goal', { data: akun(), lebar: 390, hp: true }, async t => {
+  await t.ke('home'); await t.tekan('Mau beli sesuatu? Cek dulu'); await t.nominal(100000, 'Harganya'); await t.ada('Boleh, masih aman'); await t.nominal(3000000, 'Harganya'); await t.ada('Saldonya cukup, budgetnya tidak'); await t.nominal(9000000, 'Harganya'); await t.ada('Belum bisa')
+  await t.nominal(3000000, 'Harganya'); await t.tekan('Jadikan goal', t.L()); await t.L().locator('#f-nama').fill('Sepeda'); await t.simpan(); const d = await t.tersimpan(1), g = d.goals.find(g => g.nama === 'Sepeda'); assert.equal(N(g.target), 3000000)
+})
 uji('PDF bulanan terunduh', { data: akun() }, async t => { await t.ke('laporan'); const [u] = await Promise.all([t.p.waitForEvent('download'), t.tekan('Unduh PDF')]); assert.equal((await readFile(await u.path())).subarray(0, 5).toString(), '%PDF-') })
 
 const kosong = () => ({ name: '', dompet: ['BCA', 'GoPay', 'Tunai'].map((nama, i) => ({ id: i + 1, nama, tipe: ['Bank', 'E-Wallet', 'Tunai'][i], saldo: '0' })), txs: [], budgets: [], utang: [], goals: [], asetTetap: [], recurring: [], amplop: [], habits: [] })

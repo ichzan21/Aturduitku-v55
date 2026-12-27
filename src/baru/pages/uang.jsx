@@ -6,7 +6,7 @@ import { Panggung } from '../App.jsx'
 import { ArrowDownLeft, ArrowUpRight, Baris, Chip, Kalender, Kosong, Logo, Tombol, Uang, pilihId, useApp, useSeret, useUang, ArrowLeftRight, Laci } from '../ui.jsx'
 import { Tumpukan } from '../kartu.jsx'
 import { Jejak } from '../grafik.jsx'
-import { geser, iso, tgl } from '../uang.js'
+import { dari, geser, hariKe, iso, namaBulan, tgl } from '../uang.js'
 import { jumlah, rekap, riwayat, urut } from '../buku.js'
 import { unduh, csv } from './unduh.js'
 
@@ -53,7 +53,7 @@ export function Transaksi() {
       <div className="chips">{cepat.map(([t, v]) => <Chip key={t} aktif={sama(v)} onClick={() => { setRentang(v); setKal('') }}>{t}</Chip>)}{[['dari', 0], ['sampai', 1]].map(([t, i]) => <Chip key={t} aria-expanded={kal === t} aktif={!cepat.some(c => sama(c[1]))} onClick={() => setKal(kal === t ? '' : t)}>{t === 'dari' ? T`Dari ` : T`Sampai `}{/^\d{4}-/.test(rentang[i]) ? tgl(rentang[i]) : T`tanggal`}</Chip>)}{aktif && <button type="button" className="tautan" onClick={() => { setQ(''); setTipe(''); setDompet(null); setKat(''); setRentang([r.a, r.b]) }}>{T`Atur ulang`}</button>}</div>
       {kal && <Kalender key={kal} nilai={/^\d{4}-/.test(rentang[kal === 'dari' ? 0 : 1]) ? rentang[kal === 'dari' ? 0 : 1] : k} onPilih={d => { setRentang(v => kal === 'dari' ? [d, v[1] < d ? d : v[1]] : [v[0] > d ? d : v[0], d]); setKal('') }} />}
       {a.length > 0 && <p className="petunjuk">{T`Geser transaksi ke kiri untuk mengubah atau menghapusnya.`}</p>}
-      {grup.map(g => { const h = a.filter(t => t.tgl === g), o = jumlah(h.filter(t => t.tipe === 'out')), i = jumlah(h.filter(t => t.tipe === 'in')); return <section className="harian" key={g}><header><h2><span className="cakram">{+g.slice(8)}</span>{tgl(g)}</h2><span>{o > 0 && T`Keluar ${u(o)}`}{o > 0 && i > 0 && ', '}{i > 0 && T`Masuk ${u(i)}`}</span></header><div>{h.map(t => <Baris key={t.id} t={t} />)}</div></section> })}
+      {grup.map(g => { const h = a.filter(t => t.tgl === g), o = jumlah(h.filter(t => t.tipe === 'out')), i = jumlah(h.filter(t => t.tipe === 'in')); return <section className="harian" key={g}><header><h2><span className="cakram">{+g.slice(8)}</span>{hariKe(dari(g).getDay())}{g.slice(0, 7) !== k.slice(0, 7) && `, ${namaBulan(g.slice(0, 7))}`}</h2><span>{o > 0 && T`Keluar ${u(o)}`}{o > 0 && i > 0 && ', '}{i > 0 && T`Masuk ${u(i)}`}</span></header><div>{h.map(t => <Baris key={t.id} t={t} />)}</div></section> })}
       {a.length > n && <Tombol jenis="garis" onClick={() => setN(n + 60)}>{T`Tampilkan lebih banyak`}</Tombol>}
       {!a.length && <Kosong judul={T`Tidak ada yang cocok`}>{T`Ubah saringan atau catat transaksi baru.`}</Kosong>}</div></>
 }

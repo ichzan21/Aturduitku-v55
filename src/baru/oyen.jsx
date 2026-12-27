@@ -1,19 +1,19 @@
 import { T } from './bahasa.js'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { ArrowRight, MessagesSquare, SendHorizontal } from 'lucide-react'
-import { iso, misal, pecah, tgl, tglKecil, turun } from './uang.js'
-import { habitInfo, label, menurutTempo, porsi, tebak, teratas, terbuka, urut } from './buku.js'
+import { iso, misal, pecah, tgl, tglKecil } from './uang.js'
+import { habitInfo, label, menurutTempo, porsi, tebak, teratas, terbuka, timbang, urut } from './buku.js'
 import { Bar, Baris, Ikon, Logo, Oyen, Sheet, Tombol, rinci, useApp, useUang } from './ui.jsx'
 import { Dampak } from './lembar.jsx'
 import { MENU } from './App.jsx'
-import { mingguan } from './temuan.js'
+import { halamanDari, mingguan, pertanyaan } from './temuan.js'
 import { tampak } from './data.js'
 
 function jawab(q, s, r, u) {
   const t = q.toLowerCase(), b = tebak(s, q), tanya = /\?|\b(can|could|should|afford|how|what|where|why|which|enough|boleh|bisa|mampu|berapa|apa|apakah|kenapa|gimana|bagaimana|cukup|mana)\b/.test(t)
   if (b.jml > 0 && !tanya) return { teks: T`Begini yang kubaca. Sudah benar?`, tx: b }
   if (b.jml > 0 && /\b(boleh|bisa|mampu|cukup|beli|can|could|afford|buy|enough)\b/.test(t)) {
-    const sisa = r.sisa - b.jml, hari = Math.max(1, r.hariSisa - 1), jatah = Math.max(0, turun(sisa / hari))
+    const { sisa, hari, jatah } = timbang(r, b.jml)
     if (b.jml > r.likuid) return { teks: T`Belum bisa. Saldo semua dompetmu ${u(r.likuid)}, masih kurang ${u(b.jml - r.likuid)}.` }
     return sisa < 0 ? { teks: T`Saldonya ada, tapi budget bulan ini tinggal ${u(Math.max(0, r.sisa))}. Beli sekarang berarti lewat ${u(-sisa)}. Kalau tidak mendesak, jadikan goal dulu.`, ke: [T`Buka Goals`, 'goals'] } : { teks: T`Bisa. Setelah itu sisa budget ${u(sisa)}${r.hariSisa > 1 ? T`, jadi sekitar ${u(jatah)} per hari untuk ${hari} hari ke depan` : ''}.`, tx: null }
   }
@@ -32,6 +32,7 @@ function Usul({ tx, selesai }) {
   const { s, catat, buka } = useApp(), { U } = useUang(), [ok, setOk] = useState(false), [g, setG] = useState('')
   return <div className="usul"><b>{tx.ket}<span>{tx.tipe === 'in' ? '+' : tx.tipe === 'out' ? '−' : ''}{U(tx.jml)}</span></b><small>{rinci(s, tx).sub}, {tglKecil(tx.tgl)}</small>{!ok && <Dampak t={tx} />}{g && <p className="salah">{g}</p>}{ok ? <small className="beres">{T`Sudah dicatat`}</small> : <div><Tombol onClick={() => { const e = catat(tx); e ? setG(e) : (setOk(true), selesai?.()) }}>{T`Simpan`}</Tombol><Tombol jenis="garis" onClick={() => buka('tx', { isi: tx })}>{T`Ubah dulu`}</Tombol></div>}</div>
 }
+const namaHal = k => MENU.flatMap(m => m[1]).find(m => m[0] === k)[1]
 // Pertanyaan pasti (budget, skor, boleh beli) dihitung di perangkat. Sisanya dijawab AI. Keduanya tampil berurutan dalam satu obrolan.
 let ingatan = { uid: null, isi: [] }
 export function Obrolan({ tutup, awal }) {
@@ -40,17 +41,17 @@ export function Obrolan({ tutup, awal }) {
   const kirim = t => { t = t.trim(); if (!t || ai.sibuk) return; setQ(''); sinkron.daring ? ai.kirim(t) : hitung(t) }
   useEffect(() => { if (awal) kirim(awal) }, [])
   useEffect(() => { ujung.current?.scrollIntoView({ block: 'end' }) }, [chat, ai.pesan.length, ai.sibuk])
-  const cepat = [T`Uangku paling banyak habis di mana?`, T`Cek budget`, T`Boleh beli sepatu ${misal(500)}?`, T`Skor keuanganku`].filter(x => !chat.some(c => c.aku === x))
+  const tanyaan = sinkron.daring ? pertanyaan(s, r).filter(x => !ai.pesan.some(m => m.content === x)) : [], cepat = [T`Uangku paling banyak habis di mana?`, T`Cek budget`, T`Boleh beli sepatu ${misal(500)}?`, T`Skor keuanganku`].filter(x => !chat.some(c => c.aku === x))
   const lokal = (c, i) => c.aku ? <p className="aku" key={'l' + i}>{c.aku}</p> : <div className="dia" key={'l' + i}><p>{c.teks}</p>{c.bar?.map(([n, v, t]) => <div className="brs" key={n}><span>{n}<b>{t}</b></span><Bar n={v} tipis /></div>)}{c.tx && <Usul tx={c.tx} />}{c.ke && <button type="button" className="tautan" onClick={() => go(c.ke[1])}>{c.ke[0]}<ArrowRight size={16} /></button>}</div>
   return <Sheet judul={T`Dokter Keuangan`} kelas="laci" onClose={tutup} aksi={<form className="tulis" onSubmit={e => { e.preventDefault(); kirim(q) }}><input id="chat" aria-label={T`Tulis pesan`} autoComplete="off" value={q} onChange={e => setQ(e.target.value)} placeholder={T`Tanya atau suruh catat`} /><button className="btn utama" aria-label={T`Kirim`} disabled={!q.trim() || ai.sibuk}><SendHorizontal size={20} /></button></form>}>
     <div className="obrol"><div className="sapa"><Oyen gaya="guide" /><p>{T`${<b>{T`Halo, ${s.nama}. Mau cek apa?`}</b>}Aku bisa menjawab soal uangmu dan mencatat untukmu, misalnya "makan siang ${misal(25)} pakai GoPay".`}</p></div>
-      {ai.pesan.map((m, i) => <Fragment key={i}>{chat.map((c, j) => c.di === i && lokal(c, j))}{m.role !== 'system' && !m.welcome && (m.role === 'user' ? <p className="aku">{m.content}</p> : <div className="dia"><p>{ai.isi(m.content)}</p></div>)}</Fragment>)}{chat.map((c, j) => c.di >= ai.pesan.length && lokal(c, j))}
+      {ai.pesan.map((m, i) => <Fragment key={i}>{chat.map((c, j) => c.di === i && lokal(c, j))}{m.role !== 'system' && !m.welcome && (m.role === 'user' ? <p className="aku">{m.content}</p> : <div className="dia"><p>{ai.isi(m.content)}</p>{halamanDari(m.content).filter(k => tampak(s, k)).map(k => <button type="button" className="tautan" key={k} onClick={() => go(k)}>{T`Buka ${T(namaHal(k))}`}<ArrowRight size={16} /></button>)}</div>)}</Fragment>)}{chat.map((c, j) => c.di >= ai.pesan.length && lokal(c, j))}
       {ai.sibuk && <div className="dia pikir" role="status"><p>{T`Oyen sedang membaca catatanmu`}</p></div>}
-      {!ai.sibuk && <div className="chips">{cepat.map(x => <button type="button" className="chip" key={x} onClick={() => hitung(x)}>{x}</button>)}<button type="button" className="chip" onClick={() => kirim(T`Tips hemat`)}>{T`Tips hemat`}</button></div>}<small>{sinkron.daring ? T`Jawaban bebas dibuat oleh AI. Cek lagi angka yang penting.` : T`Sedang tanpa internet, jadi jawabannya dihitung dari catatan di perangkat ini.`}</small><i ref={ujung} /></div></Sheet>
+      {!ai.sibuk && <div className="chips usulan">{tanyaan.map(x => <button type="button" className="chip" key={x} onClick={() => kirim(x)}>{x}</button>)}{cepat.slice(0, tanyaan.length ? 2 : 4).map(x => <button type="button" className="chip" key={x} onClick={() => hitung(x)}>{x}</button>)}<button type="button" className="chip" onClick={() => kirim(T`Tips hemat`)}>{T`Tips hemat`}</button></div>}<small>{sinkron.daring ? T`Jawaban bebas dibuat oleh AI. Cek lagi angka yang penting.` : T`Sedang tanpa internet, jadi jawabannya dihitung dari catatan di perangkat ini.`}</small><i ref={ujung} /></div></Sheet>
 }
 export function Cari({ tutup }) {
   const { s, go, buka, act } = useApp(), [q, setQ] = useState(''), [i, setI] = useState(0), t = q.toLowerCase().trim(), b = tebak(s, q)
-  const aksi = [[T`Catat uang keluar`, () => buka('tx', { isi: { tipe: 'out' } })], [T`Catat uang masuk`, () => buka('tx', { isi: { tipe: 'in' } })], [T`Transfer antar dompet`, () => buka('tx', { isi: { tipe: 'tf', ke: s.dompet.find(d => d.id !== s.aktif)?.id } })], [T`Cerita beberapa belanja ke Oyen`, () => buka('cerita')], [T`Impor mutasi PDF atau CSV`, () => buka('mutasi')], [T`Catat banyak sekaligus`, () => buka('impor')], [T`Cek tiga angka bulan ini`, () => buka('cek')], [T`Ganti mata uang`, () => buka('mata')], [T`Kalkulator cicilan`, () => buka('cicilan')], [T`Tanya Oyen`, () => buka('obrolan')], [T`Sembunyikan atau tampilkan nominal`, () => { act({ type: 'set', set: { sembunyi: !s.set.sembunyi } }); tutup() }]]
+  const aksi = [[T`Catat uang keluar`, () => buka('tx', { isi: { tipe: 'out' } })], [T`Catat uang masuk`, () => buka('tx', { isi: { tipe: 'in' } })], [T`Transfer antar dompet`, () => buka('tx', { isi: { tipe: 'tf', ke: s.dompet.find(d => d.id !== s.aktif)?.id } })], [T`Cerita beberapa belanja ke Oyen`, () => buka('cerita')], [T`Impor mutasi PDF atau CSV`, () => buka('mutasi')], [T`Catat banyak sekaligus`, () => buka('impor')], [T`Cek tiga angka bulan ini`, () => buka('cek')], [T`Ganti mata uang`, () => buka('mata')], [T`Boleh beli?`, () => buka('timbang')], [T`Kalkulator cicilan`, () => buka('cicilan')], [T`Tanya Oyen`, () => buka('obrolan')], [T`Sembunyikan atau tampilkan nominal`, () => { act({ type: 'set', set: { sembunyi: !s.set.sembunyi } }); tutup() }]]
   const halaman = MENU.flatMap(m => m[1]).filter(([k]) => tampak(s, k)).map(([k, n]) => [T`Buka ${T(n)}`, () => go(k)])
   const hasil = [...(t && !b.jml ? [[T`Tanya Oyen: ${q}`, () => buka('obrolan', { awal: q })]] : []), ...halaman, ...aksi].filter(([n]) => !t || n.toLowerCase().includes(t)), tx = t ? urut(s.tx).filter(x => (x.ket + ' ' + rinci(s, x).sub).toLowerCase().includes(t)).slice(0, 6) : []
   const urutan = t ? [...hasil.slice(b.jml ? 0 : 1), ...hasil.slice(0, b.jml ? 0 : 1)] : [...hasil.slice(halaman.length), ...hasil.slice(0, halaman.length)]

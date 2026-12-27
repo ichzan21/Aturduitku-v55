@@ -1,6 +1,6 @@
 import { T } from '../bahasa.js'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, Car, Check, ChevronDown, Coins, FileText, Plane, ShoppingBag, Utensils } from 'lucide-react'
+import { ArrowRight, Car, Check, ChevronDown, Coffee, Coins, FileText, Plane, ShoppingBag } from 'lucide-react'
 import { baca, misal, tgl, iso } from '../uang.js'
 import { diam, Ikon, Logo, Oyen, useApp, useUang } from '../ui.jsx'
 import { Lari } from '../lari.jsx'
@@ -86,13 +86,13 @@ function Cerita1() {
     return () => { removeEventListener('scroll', gulir); removeEventListener('resize', gulir); cancelAnimationFrame(raf); clearTimeout(akhir) }
   }, [])
   const A = [[T`Gajian kemarin, kok sudah tipis?`, T`Struk di tas, transfer di chat, sisanya lupa. Yang kecil-kecil justru paling sering lolos.`], [T`Ketik satu kalimat. Sudah tercatat.`, T`Nominal, dompet, dan kategorinya dibaca sendiri. Kamu tinggal memeriksa.`], [T`Tiap rupiah punya tempat.`, T`Bagi ke amplop dan budget. Jatah harianmu dihitung ulang setiap kali kamu belanja.`], [T`Akhir bulan, masih ada sisa.`, T`Lihat laporannya, pindahkan sisanya ke goal, lalu mulai bulan baru dengan tenang.`]]
-  const catatan = [[Utensils, T`Makan siang`, misal(35), 'f-mango'], [Car, T`Ojek`, misal(18), 'f-sky'], [ShoppingBag, T`Belanja dapur`, misal(120), 'f-pink']]
+  const catatan = [[Coffee, T`Kopi`, 28, 'f-mango'], [Car, T`Ojek`, 18, 'f-sky'], [ShoppingBag, T`Belanja dapur`, 120, 'f-pink']]
   return <section className={'cerita1 a' + v.a} id="d-cerita" ref={ref}><div className="lengket">
     <div className="teks">{A.map(([j, k], i) => <div key={i} className={v.a === i ? 'kini1' : ''} aria-hidden={v.a !== i}><h2>{j}</h2><p>{k}</p></div>)}</div>
     <div className="adegan" aria-hidden>
       <div className="tercecer"><span className="struk"><b>{T`Struk`}</b>{T`Kopi`}<em>{u(misalAngka(28))}</em>{T`Parkir`}<em>{u(misalAngka(5))}</em></span><span className="catat1">{T`utang ke Rani, berapa ya?`}</span><span className="gelem">{T`Sudah aku transfer ya`}</span><span className="struk dua1"><b>{T`Struk`}</b>{T`Minimarket`}<em>{u(misalAngka(64))}</em></span></div>
       <div className="ketikan"><span><i>{T`kopi ${misal(28)} gopay`}</i></span></div>
-      <div className="barisan1">{catatan.map(([I, n, j, f]) => <span key={n}><i className={'ik ' + f}><I size={18} /></i>{n}<b>{j}</b><Check size={16} /></span>)}</div>
+      <div className="barisan1">{catatan.map(([I, n, j, f]) => <span key={n}><i className={'ik ' + f}><I size={18} /></i>{n}<b>{u(misalAngka(j))}</b><Check size={16} /></span>)}</div>
       <div className="amplop1">{[['mango', T`Makan`, 78], ['sky', T`Transportasi`, 46], ['pink', T`Belanja`, 62]].map(([f, n, p]) => <span key={f} className={'f-' + f}><i className="uang1" /><i className="uang1 b" /><b>{n}</b><i className="isi1"><i style={{ '--w': p + '%' }} /></i></span>)}</div>
       <div className="puncak"><span className="kertas1"><FileText size={26} /><b>{T`Laporan bulanan`}</b><i /><i /><i /></span><span className="goal1"><Plane size={26} /><b>{T`Liburan`}</b>100%</span></div>
       <div className="dompet1"><Koin /><Koin /><Koin /><div /></div>

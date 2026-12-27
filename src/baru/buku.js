@@ -61,6 +61,11 @@ export const jejakHarta = (s, n = 6, kini = iso()) => Array.from({ length: n }, 
   const uang = bulat(jumlah(x.dompet, d => d.saldo) + jumlah(x.amplop, a => a.isi - a.pakai) + jumlah(x.goals, g => g.kumpul)), aset = jumlah(s.aset, a => nilaiPada(a, h))
   return { ym, uang, aset, v: bulat(uang + aset) }
 })
+// Akibat satu belanja kalau dibeli hari ini: masih cukup atau tidak, dan berapa jatah harian sesudahnya.
+export const timbang = (r, jml) => {
+  const sisa = bulat(r.sisa - jml), hari = Math.max(1, r.hariSisa - 1), jatah = Math.max(0, turun(sisa / hari)), biasa = Math.max(0, turun(r.sisa / hari))
+  return { st: jml > r.likuid ? 'saldo' : !r.alokasi ? 'tanpa' : sisa < 0 ? 'lewat' : jatah < biasa / 2 ? 'ketat' : 'aman', sisa, hari, jatah, biasa }
+}
 export const jumlah = (a, f = x => x.jml) => bulat(a.reduce((n, x) => n + f(x), 0))
 
 // Uang yang disisihkan (nabung dan investasi) tidak ikut "keluar", dan mengurangi sisa bersih. Sama dengan laporan aplikasi asli.

@@ -31,6 +31,14 @@ export const temuan = (s, r, h, u, kini = iso()) => {
   if (!out.length) { const t = teratas(r)[0]; t ? tambah('atas', 'guide', T`Paling banyak keluar untuk ${t.nama}: ${u(t.belanja)}.`, { lembar: 'analisis', isi: { id: t.id } }) : tambah('mulai', 'wave', T`Catat transaksi pertamamu, nanti kubantu baca polanya.`, { lembar: 'tx' }) }
   return out
 }
+// Pertanyaan untuk Oyen yang diambil dari keadaan catatan sekarang, bukan daftar tetap.
+export const pertanyaan = (s, r) => {
+  const k = r.kat.filter(k => k.alokasi && k.pakai / k.alokasi >= .8).sort((a, b) => b.pakai / b.alokasi - a.pakai / a.alokasi)[0], t = menurutTempo(terbuka(s)).find(x => x.jenis === 'utang' && x.tempo), g = s.goals.find(g => g.target > 0 && g.kumpul < g.target)
+  return [k && T`Kenapa budget ${T(k.nama)} cepat habis?`, t && T`Bagaimana cara aman membayar ${t.nama}?`, g && T`Kapan ${g.nama} bisa tercapai?`].filter(Boolean)
+}
+// Halaman yang dibahas satu jawaban, yang paling sering disebut lebih dulu.
+const SEBUT = { budget: /budget|anggaran|alokasi|allowance/gi, amplop: /amplop|envelope/gi, goals: /\bgoals?\b|tabungan|savings goal/gi, utang: /utang|cicilan|tagihan|\bdebts?\b|\bbills?\b/gi, habit: /habit|kebiasaan|\bstreak/gi, laporan: /laporan|\breports?\b/gi }
+export const halamanDari = teks => Object.entries(SEBUT).map(([k, x]) => [k, (teks.match(x) || []).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0])
 // Bacaan satu periode laporan dibanding periode sebelumnya.
 export const bacaPeriode = (x, y, kat, lalu, u) => {
   const out = [], beda = kat.map(k => ({ k, l: lalu.find(q => q.id === k.id)?.belanja || 0 })).filter(q => q.l || q.k.belanja).map(q => ({ ...q, d: bulat(q.k.belanja - q.l) }))

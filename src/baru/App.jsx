@@ -141,7 +141,7 @@ function Notif({ tutup }) {
 export function Panggung({ warna, judul, ket, aksi, children }) {
   const { s, act, buka, hal, gelap, notif, otak } = useApp()
   return <section className={'panggung f-' + (warna || STAGE[hal])}><div className="atas">
-    <button type="button" className="cari" onClick={() => buka('cari')}><Search size={18} aria-hidden /><span>{T`Cari atau ketik transaksi`}</span><kbd>{T`Ctrl K`}</kbd></button>
+    <button type="button" className="cari" onClick={() => buka('cari')}><Search size={18} aria-hidden /><span className="lbr">{T`Cari atau ketik transaksi`}</span><span className="smp">{T`Cari`}</span><kbd>{T`Ctrl K`}</kbd></button>
     <button type="button" className="bulat" aria-label={s.set.sembunyi ? T`Tampilkan nominal` : T`Sembunyikan nominal`} aria-pressed={s.set.sembunyi} onClick={() => act({ type: 'set', set: { sembunyi: !s.set.sembunyi } })}>{s.set.sembunyi ? <EyeOff size={20} /> : <Eye size={20} />}</button>
     <button type="button" className="bulat" aria-label={gelap ? T`Pakai tema terang` : T`Pakai tema gelap`} onClick={() => act({ type: 'set', set: { tema: gelap ? 'terang' : 'gelap' } })}>{gelap ? <Sun size={20} /> : <Moon size={20} />}</button>
     <button type="button" className="bulat" aria-label={T`Pemberitahuan, ${notif.length} baru`} onClick={() => buka('notif')}><Bell size={20} />{notif.length > 0 && <i>{notif.length}</i>}</button>
