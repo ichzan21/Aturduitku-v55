@@ -8,6 +8,8 @@ import { Tumpukan } from '../kartu.jsx'
 import { Pasang } from '../akun.jsx'
 import { Ketik } from '../oyen.jsx'
 import { temuan } from '../temuan.js'
+import { langkahPanduan } from '../panduan.js'
+import { Panduan } from '../panduan.jsx'
 import { geser, geserBulan, iso, namaBulan, periode, selisih, tgl } from '../uang.js'
 import { jejakHarta, jumlah, menurutTempo, rekap, sisaWaktu, terbuka, urut } from '../buku.js'
 import { tampak, urutHome } from '../data.js'
@@ -25,7 +27,7 @@ export function DompetKulit({ gaya }) {
 // Kata Oyen di Home: satu temuan, dengan langkah berikutnya.
 function Temuan({ a, i, setI }) {
   const { go, buka } = useApp(), x = a[i]
-  return <div className="gelembung"><b>{x.id === 'mulai' ? T`Halo! Aku Oyen.` : T`Oyen menemukan sesuatu!`}</b><p key={x.id}>{x.isi}</p><div><button type="button" onClick={() => x.aksi.hal ? go(x.aksi.hal) : buka(x.aksi.lembar, x.aksi.isi)}>{x.aksi.lembar === 'analisis' ? T`Lihat analisis` : x.aksi.lembar ? T`Catat sekarang` : T`Buka`}<ArrowRight size={16} aria-hidden /></button><button type="button" className="lagi" onClick={() => buka('obrolan')}>{T`Tanya Oyen`}</button>{a.length > 1 && <button type="button" className="bulat" aria-label={T`Temuan berikutnya, ${i + 1} dari ${a.length}`} onClick={() => setI((i + 1) % a.length)}><ChevronRight size={18} /></button>}</div></div>
+  return <div className="gelembung"><b>{x.judul ? x.judul : ['mulai', 'sepi'].includes(x.id) ? T`Halo! Aku Oyen.` : T`Oyen menemukan sesuatu!`}</b><p key={x.id}>{x.isi}</p><div><button type="button" onClick={() => x.aksi.hal ? go(x.aksi.hal) : buka(x.aksi.lembar, x.aksi.isi)}>{x.tombol ? x.tombol : x.aksi.lembar === 'analisis' ? T`Lihat analisis` : x.aksi.lembar ? T`Catat sekarang` : T`Buka`}<ArrowRight size={16} aria-hidden /></button><button type="button" className="lagi" onClick={() => buka('obrolan')}>{T`Tanya Oyen`}</button>{a.length > 1 && <button type="button" className="bulat" aria-label={T`Temuan berikutnya, ${i + 1} dari ${a.length}`} onClick={() => setI((i + 1) % a.length)}><ChevronRight size={18} /></button>}</div></div>
 }
 
 export default function Home() {
@@ -34,7 +36,7 @@ export default function Home() {
   const [ym, setYm] = useState(r.ym), rk = useMemo(() => { const [a, b] = periode(ym, s.set.mulai), x = rekap(s.tx, a, b); let m = 0, k = 0; return { ...x, data: Array.from({ length: selisih(a, b) + 1 }, (_, i) => { const d = geser(a, i); if (d > kini) return { x: d, a: null, b: null }; for (const t of x.tx) if (t.tgl === d) { if (t.tipe === 'in') m += t.jml; if (t.tipe === 'out') k += t.jml } return { x: d, a: m, b: k } }) } }, [ym, s.tx, s.set.mulai])
   const tempat = [['dompet', T`Di dompet`, r.likuid, '--c1'], ['amplop', T`Di amplop`, r.amplop, '--c2'], ['goals', T`Di goals`, r.goals, '--c3']].filter(x => x[0] === 'dompet' || tampak(s, x[0])), sudahCek = (s.cek || []).some(c => c.ym === kini.slice(0, 7)), total = jumlah(tempat, t => t[2]) || 1
   const tagih = menurutTempo(terbuka(s)).slice(0, 3), awas = r.kat.filter(k => k.alokasi).sort((a, b) => b.pakai / b.alokasi - a.pakai / a.alokasi).slice(0, 4)
-  const kata = temuan(s, r, h, u), [ke, setKe] = useState(0), ik = Math.min(ke, kata.length - 1), harta = useMemo(() => jejakHarta(s, 6), [s]), sejak = harta.at(-1).v - harta.at(-2).v, pakai = r.persenBudget, lebih = Math.max(r.masuk, r.keluar, 1)
+  const pd = useMemo(() => langkahPanduan(s), [s]), semuaKata = temuan(s, r, h, u), kata = pd?.kini ? [{ ...pd.kini, id: 'pd-' + pd.kini.k, gaya: 'guide', isi: pd.kini.ket }, ...semuaKata.filter(x => x.id !== 'mulai')] : semuaKata, [ke, setKe] = useState(0), ik = Math.min(ke, kata.length - 1), harta = useMemo(() => jejakHarta(s, 6), [s]), sejak = harta.at(-1).v - harta.at(-2).v, pakai = r.persenBudget, lebih = Math.max(r.masuk, r.keluar, 1)
   const bagian = {
     angka: <div className="angka3"><button type="button" className={'f-' + (r.bersih < 0 ? 'coral' : 'mint')} onClick={() => go('laporan')}><span>{T`Arus kas`}</span><b>{D(r.bersih)}</b><span className="arah2" aria-hidden><i style={{ width: r.masuk / lebih * 100 + '%' }} /><i style={{ width: r.keluar / lebih * 100 + '%' }} /></span><small>{T`masuk ${u(r.masuk)}, keluar ${u(r.keluar)}${r.nabung > 0 ? T`, ditabung ${u(r.nabung)}` : ''}`}</small></button>
       <button type="button" className={'f-' + (r.sisa < 0 ? 'coral' : 'pink')} onClick={() => go('budget')}><span>{r.sisa < 0 ? T`Lewat budget` : T`Sisa budget`}</span><b>{D(Math.abs(r.sisa))}</b><span className="arah2 satu" aria-hidden><i style={{ width: Math.min(100, pakai) + '%' }} /></span><small>{T`terpakai ${Math.round(pakai)}%, ${r.hariSisa} hari lagi`}</small></button>
@@ -57,7 +59,7 @@ export default function Home() {
     <button type="button" className="chip bolehbtn" onClick={() => buka('timbang')}><Scale size={17} aria-hidden />{T`Mau beli sesuatu? Cek dulu`}</button>
     <Jejak hari={hari} nilai={nilai} kini={kini} onPilih={d => buka('daftar', { judul: tgl(d, true), saring: t => t.tgl === d })} /></div>
     <div className="kanan"><Temuan a={kata} i={ik} setI={setKe} /><DompetKulit gaya={kata[ik].gaya} /></div></div></Panggung>
-    <div className="lantai"><Pasang /><div className="papan">{urutHome(s).map(k => bagian[k] && <Fragment key={k}>{bagian[k]}</Fragment>)}</div>
+    <div className="lantai">{pd ? <Panduan p={pd} /> : <Pasang />}<div className="papan">{urutHome(s).map(k => bagian[k] && <Fragment key={k}>{bagian[k]}</Fragment>)}</div>
       <div className="susunkan"><Tombol jenis="garis" onClick={() => buka('susun')}><ArrowUpDown size={18} />{T`Atur urutan dashboard`}</Tombol></div>
     </div></>
 }

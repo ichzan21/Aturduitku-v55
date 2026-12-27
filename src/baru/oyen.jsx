@@ -8,6 +8,7 @@ import { Dampak } from './lembar.jsx'
 import { MENU } from './App.jsx'
 import { halamanDari, mingguan, pertanyaan } from './temuan.js'
 import { tampak } from './data.js'
+import { mulaiPanduan } from './panduan.jsx'
 
 function jawab(q, s, r, u) {
   const t = q.toLowerCase(), b = tebak(s, q), tanya = /\?|\b(can|could|should|afford|how|what|where|why|which|enough|boleh|bisa|mampu|berapa|apa|apakah|kenapa|gimana|bagaimana|cukup|mana)\b/.test(t)
@@ -51,7 +52,7 @@ export function Obrolan({ tutup, awal }) {
 }
 export function Cari({ tutup }) {
   const { s, go, buka, act } = useApp(), [q, setQ] = useState(''), [i, setI] = useState(0), t = q.toLowerCase().trim(), b = tebak(s, q)
-  const aksi = [[T`Catat uang keluar`, () => buka('tx', { isi: { tipe: 'out' } })], [T`Catat uang masuk`, () => buka('tx', { isi: { tipe: 'in' } })], [T`Transfer antar dompet`, () => buka('tx', { isi: { tipe: 'tf', ke: s.dompet.find(d => d.id !== s.aktif)?.id } })], [T`Cerita beberapa belanja ke Oyen`, () => buka('cerita')], [T`Impor mutasi PDF atau CSV`, () => buka('mutasi')], [T`Catat banyak sekaligus`, () => buka('impor')], [T`Cek tiga angka bulan ini`, () => buka('cek')], [T`Ganti mata uang`, () => buka('mata')], [T`Boleh beli?`, () => buka('timbang')], [T`Kalkulator cicilan`, () => buka('cicilan')], [T`Tanya Oyen`, () => buka('obrolan')], [T`Sembunyikan atau tampilkan nominal`, () => { act({ type: 'set', set: { sembunyi: !s.set.sembunyi } }); tutup() }]]
+  const aksi = [[T`Catat uang keluar`, () => buka('tx', { isi: { tipe: 'out' } })], [T`Catat uang masuk`, () => buka('tx', { isi: { tipe: 'in' } })], [T`Transfer antar dompet`, () => buka('tx', { isi: { tipe: 'tf', ke: s.dompet.find(d => d.id !== s.aktif)?.id } })], [T`Cerita beberapa belanja ke Oyen`, () => buka('cerita')], [T`Impor mutasi PDF atau CSV`, () => buka('mutasi')], [T`Catat banyak sekaligus`, () => buka('impor')], [T`Cek tiga angka bulan ini`, () => buka('cek')], [T`Ganti mata uang`, () => buka('mata')], [T`Boleh beli?`, () => buka('timbang')], [T`Kalkulator cicilan`, () => buka('cicilan')], [T`Panduan mulai`, () => { act(mulaiPanduan); go('home') }], [T`Tanya Oyen`, () => buka('obrolan')], [T`Sembunyikan atau tampilkan nominal`, () => { act({ type: 'set', set: { sembunyi: !s.set.sembunyi } }); tutup() }]]
   const halaman = MENU.flatMap(m => m[1]).filter(([k]) => tampak(s, k)).map(([k, n]) => [T`Buka ${T(n)}`, () => go(k)])
   const hasil = [...(t && !b.jml ? [[T`Tanya Oyen: ${q}`, () => buka('obrolan', { awal: q })]] : []), ...halaman, ...aksi].filter(([n]) => !t || n.toLowerCase().includes(t)), tx = t ? urut(s.tx).filter(x => (x.ket + ' ' + rinci(s, x).sub).toLowerCase().includes(t)).slice(0, 6) : []
   const urutan = t ? [...hasil.slice(b.jml ? 0 : 1), ...hasil.slice(0, b.jml ? 0 : 1)] : [...hasil.slice(halaman.length), ...hasil.slice(0, halaman.length)]

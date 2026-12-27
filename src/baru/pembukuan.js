@@ -234,7 +234,7 @@ const SET = {
   menu: (o, v) => ({ ...o, tampilan: { ...o.tampilan, menu: v } }), urut: (o, v) => ({ ...o, tampilan: { ...o.tampilan, urut: v } }),
 }
 const ATUR = {
-  nama: (o, v) => ({ ...o, name: rapi(v, 60) }), cek: (o, v) => ({ ...o, cek: v }), tepis: (o, v) => ({ ...o, dismissedAlerts: { ...o.dismissedAlerts, ...Object.fromEntries(v.map(k => [k, true])) } }),
+  nama: (o, v) => ({ ...o, name: rapi(v, 60) }), cek: (o, v) => ({ ...o, cek: v }), panduan: (o, v) => ({ ...o, panduan: { ...o.panduan, ...v } }), tepis: (o, v) => ({ ...o, dismissedAlerts: { ...o.dismissedAlerts, ...Object.fromEntries(v.map(k => [k, true])) } }),
   tutup: (o, v) => ({ ...o, tutup: v, ...(v[0] ? { prevPemasukan: storeMoney(v[0].masuk), prevPengeluaran: storeMoney(v[0].keluar) } : {}) }),
 }
 

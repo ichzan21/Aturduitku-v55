@@ -19,3 +19,4 @@
 [data-mode=gelap] .gerbang{background:linear-gradient(var(--bg),#2b1f49)}[data-mode=gelap] .sakuG{background:#1c1430}
 @media(max-width:560px){.gerbang{place-items:start center;padding-top:124px}.kertasG{margin-inline:8px;padding:26px 20px 48px}.dompetG>img{width:112px;top:-80px}.sakuG{padding:24px 26px}.bentrok{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.dompetG>img{animation:none}}
+.kertasG .garis3 i{background:var(--line)}.kertasG .garis3 .ok{background:var(--ink)}

@@ -27,9 +27,18 @@ uji('akun baru menunggu, lalu terbuka sendiri setelah disetujui', { status: 'pen
   await ke(''); await ada('Tinggal menunggu admin'); akun.status = 'approved'; await tekan('Periksa lagi'); await ada('Kenalan dulu, yuk')
 })
 uji('penyiapan awal tersimpan ke akun', { data: null }, async ({ p, ke, ada, tekan, tersimpan }) => {
-  await ke(''); await p.getByLabel('Nama panggilanmu').fill('Dewi'); await tekan('Lanjut'); await p.getByLabel('Saldo BCA').fill('1500000'); await tekan('Lanjut'); await p.getByLabel('Makan & Minum').fill('900000'); await tekan('Buka AturDuitku')
-  const d = await tersimpan(1); assert.equal(d.name, 'Dewi'); assert.equal(saldo(d, 1), 1500000); assert.equal(N(d.budgets.find(b => b.kat === 'Makan & Minum').alokasi), 900000); await ada('Selamat pagi, Dewi')
+  await ke(''); await p.getByLabel('Nama panggilanmu').fill('Dewi'); await tekan('Lanjut'); await p.getByLabel('Saldo BCA').fill('1500000'); await tekan('Lanjut'); await ada('Kapan kamu gajian?'); await tekan('Tanggal 25'); await tekan('Lanjut'); await p.getByLabel('Makan & Minum').fill('900000'); await tekan('Buka AturDuitku')
+  const d = await tersimpan(1); assert.equal(d.name, 'Dewi'); assert.equal(saldo(d, 1), 1500000); assert.equal(N(d.budgets.find(b => b.kat === 'Makan & Minum').alokasi), 900000); assert.equal(d.budgetStartDay, 25); await ada('Selamat pagi, Dewi'); await ada('2 dari 5 langkah beres')
 })
+const barunya = () => ({ ...kosong(), name: 'Dewi', budgets: akun().budgets.map(b => ({ ...b, alokasi: '0', sub: [] })), panduan: { mulai: true, lewat: [] } })
+uji('panduan akun baru: dicentang sendiri, dilewati, ditutup, lalu dibuka lagi', { data: null }, async t => {
+  const { p } = t, kini = () => p.locator('.panduan li.kini'); Object.assign(t.akun, { data: barunya(), onboarded: true, version: 3 }); await t.ke('home'); await t.ada('0 dari 5 langkah beres')
+  await t.tekan('Isi saldo', kini()); await t.nominal(500000, 'Saldo sebenarnya'); await t.simpan('Sesuaikan saldo'); await t.ada('1 dari 5 langkah beres'); await t.tekan('Lewati', kini()); await t.ada('2 dari 5 langkah beres')
+  await t.tekan('Catat belanja', kini()); await t.tuts('25000'); await t.simpan(); await t.ada('3 dari 5 langkah beres')
+  await p.waitForTimeout(2500); assert.deepEqual(t.akun.data.panduan.lewat, ['budget']); await t.ke('home'); await t.ada('3 dari 5 langkah beres')
+  await t.tekan('Tutup panduan'); await p.locator('.panduan').waitFor({ state: 'detached' }); await t.ke('setting'); await t.tekan('Buka panduan'); await p.locator('.panduan').waitFor()
+})
+uji('panduan tidak muncul untuk akun lama', { data: akun() }, async t => { await t.ke('home'); await t.ada('Hari ini aman belanja'); assert.equal(await t.p.locator('.panduan').count(), 0) })
 uji('server gagal: tidak ada yang tertimpa', { data: akun(), gagalMuat: true }, async ({ p, ke, ada, akun: a, tekan }) => {
   await ke(''); await ada('Server belum bisa memeriksa akunmu'); assert.equal(a.simpan, 0); a.gagalMuat = false; await tekan('Periksa lagi'); await ada('Hari ini aman belanja'); assert.equal(a.data.txs.length, 17)
 })

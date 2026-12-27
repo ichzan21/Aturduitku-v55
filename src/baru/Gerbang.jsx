@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, Clock, Eye, EyeOff, LogOut, Plus, RefreshCw, Trash2, Upload } from 'lucide-react'
 import { bhs, T } from './bahasa.js'
-import { pakaiUang } from './uang.js'
+import { pakaiUang, rp } from './uang.js'
 import { rapikanPesan } from './perangkat.js'
 import { Chip, Isian, Logo, Nominal, Oyen, Pilih, Sheet, Tombol } from './ui.jsx'
 import './gerbang.css'
@@ -72,23 +72,25 @@ function Pulihkan({ otak }) {
 }
 
 const AWAL = [['Bank', 'BCA'], ['E-Wallet', 'GoPay'], ['Tunai', 'Tunai']].map(([tipe, nama], i) => ({ id: i + 1, tipe, nama, saldo: 0 }))
+const GAJIAN = [1, 20, 25, 28]
 const POS = [['makan', 'Makan & Minum'], ['transport', 'Transportasi'], ['tagihan', 'Tagihan & Utilitas']]
 function Awal({ otak }) {
-  const [i, setI] = useState(0), [nama, setNama] = useState(() => (otak.akun.nama || '').split(' ')[0]), [d, setD] = useState(AWAL), [b, setB] = useState({ makan: 0, transport: 0, tagihan: 0 }), judul = useRef()
+  const [i, setI] = useState(0), [nama, setNama] = useState(() => (otak.akun.nama || '').split(' ')[0]), [d, setD] = useState(AWAL), [tgl, setTgl] = useState(1), [b, setB] = useState({ makan: 0, transport: 0, tagihan: 0 }), judul = useRef()
   pakaiUang(otak.uang)
   useEffect(() => { if (i) document.getElementById('awal-judul')?.scrollIntoView({ block: 'nearest' }) }, [i])
-  const ganti = (id, v) => setD(d.map(x => x.id === id ? { ...x, ...v } : x)), isi = d.filter(x => x.nama.trim()), putus = d.some(x => x.saldo == null) || Object.values(b).some(v => v == null), siap = [nama.trim(), isi.length && !putus, !putus][i]
-  const lanjut = e => { e.preventDefault(); if (!siap) return; i < 2 ? setI(i + 1) : otak.selesaiAwal({ nama: nama.trim(), dompet: isi, budget: b }) }
-  const [j, k] = [[T`Kenalan dulu, yuk`, T`Tiga langkah, sekitar satu menit. Semuanya bisa diubah nanti.`], [T`Uangmu ada di mana?`, T`Tulis saldo yang ada sekarang. Hapus dompet yang tidak kamu punya.`], [T`Jatah sebulan`, T`Perkiraan saja. Kosongkan kalau belum tahu, nanti bisa diatur di menu Budget.`]][i]
-  return <Kertas id="awal-judul" gaya={['wave', 'guide', 'save'][i]} judul={j} ket={k} saku={<><p>{T`Masuk sebagai ${otak.akun.email}`}</p><div><button type="button" onClick={otak.keluar}>{T`Keluar akun`}</button></div></>}>
+  const ganti = (id, v) => setD(d.map(x => x.id === id ? { ...x, ...v } : x)), isi = d.filter(x => x.nama.trim()), putus = d.some(x => x.saldo == null) || Object.values(b).some(v => v == null), siap = [nama.trim(), isi.length && !putus, true, !putus][i], total = Object.values(b).reduce((a, v) => a + (v || 0), 0)
+  const lanjut = e => { e.preventDefault(); if (!siap) return; i < 3 ? setI(i + 1) : otak.selesaiAwal({ nama: nama.trim(), dompet: isi, budget: b, mulai: tgl }) }
+  const [j, k] = [[T`Kenalan dulu, yuk`, T`Empat langkah, sekitar satu menit. Semuanya bisa diubah nanti.`], [T`Uangmu ada di mana?`, T`Tulis saldo yang ada sekarang. Hapus dompet yang tidak kamu punya.`], [T`Kapan kamu gajian?`, T`Jatah bulananmu dihitung mulai tanggal itu, bukan selalu dari tanggal 1.`], [T`Jatah sebulan`, T`Perkiraan saja. Kosongkan kalau belum tahu, nanti bisa diatur di menu Budget.`]][i]
+  return <Kertas id="awal-judul" gaya={['wave', 'guide', 'think', 'save'][i]} judul={j} ket={k} saku={<><p>{T`Masuk sebagai ${otak.akun.email}`}</p><div><button type="button" onClick={otak.keluar}>{T`Keluar akun`}</button></div></>}>
     {otak.baruReset && <p className="catatG" role="status" data-testid="account-reset-success">{T`Datamu sudah dihapus dari akun. Kamu mulai lagi dari awal.`}</p>}
-    <div className="garis3" role="img" aria-label={T`Langkah ${i + 1} dari 3`}>{[0, 1, 2].map(x => <i key={x} className={x <= i ? 'ok' : ''} />)}</div>
+    <div className="garis3" role="img" aria-label={T`Langkah ${i + 1} dari 4`}>{[0, 1, 2, 3].map(x => <i key={x} className={x <= i ? 'ok' : ''} />)}</div>
     <form onSubmit={lanjut} key={i}>
       {i === 0 && <><Pilih label={T`Bahasa`} nilai={bhs} onPilih={otak.gantiBahasa} opsi={[['id', T`Bahasa Indonesia`], ['en', T`English`]]} /><Isian label={T`Nama panggilanmu`}><input id="awal-nama" autoFocus autoComplete="given-name" maxLength={30} value={nama} onChange={e => setNama(e.target.value)} /></Isian></>}
       {i === 1 && <div data-testid="onboarding-wallets" className="dompetA">{d.map(x => <div key={x.id}><Logo d={x} size={36} /><div><input aria-label={T`Nama dompet`} placeholder={T`Nama dompet`} maxLength={24} value={x.nama} onChange={e => ganti(x.id, { nama: e.target.value })} /><Nominal label={T`Saldo ${x.nama || T`dompet`}`} nilai={x.saldo} onUbah={saldo => ganti(x.id, { saldo })} /></div><button type="button" className="bulat" aria-label={T`Hapus ${x.nama || T`dompet`}`} disabled={d.length < 2} onClick={() => setD(d.filter(y => y.id !== x.id))}><Trash2 size={18} /></button></div>)}
         <div className="chips">{['Bank', 'E-Wallet', 'Tunai'].map(t => <Chip key={t} onClick={() => setD([...d, { id: Math.max(...d.map(x => x.id)) + 1, tipe: t, nama: t === 'Tunai' ? 'Tunai' : '', saldo: 0 }])}><Plus size={16} aria-hidden />{T(t)}</Chip>)}</div></div>}
-      {i === 2 && POS.map(([k, n]) => <Isian key={k} label={T(n)}><Nominal label={T(n)} nilai={b[k]} onUbah={v => setB({ ...b, [k]: v })} /></Isian>)}
-      <div className="alat">{i > 0 && <Tombol jenis="garis" onClick={() => setI(i - 1)}>{T`Kembali`}</Tombol>}<button className="btn utama" disabled={!siap}>{i < 2 ? T`Lanjut` : T`Buka AturDuitku`}<ArrowRight size={18} aria-hidden /></button></div></form></Kertas>
+      {i === 2 && <div data-testid="onboarding-gajian"><div className="chips">{GAJIAN.map(x => <Chip key={x} aktif={tgl === x} onClick={() => setTgl(x)}>{x === 1 ? T`Awal bulan atau tidak tentu` : T`Tanggal ${x}`}</Chip>)}</div><Isian label={T`Tanggal lain`}><select id="awal-tanggal" value={tgl} onChange={e => setTgl(+e.target.value)}>{Array.from({ length: 31 }, (_, x) => <option key={x} value={x + 1}>{x + 1}</option>)}</select></Isian><p className="catatG" role="status">{tgl === 1 ? T`Jatahmu dihitung dari tanggal 1 sampai akhir bulan.` : T`Jatahmu dihitung dari tanggal ${tgl} sampai sehari sebelum tanggal itu di bulan berikutnya.`}</p></div>}
+      {i === 3 && <>{POS.map(([k, n]) => <Isian key={k} label={T(n)}><Nominal label={T(n)} nilai={b[k]} onUbah={v => setB({ ...b, [k]: v })} /></Isian>)}{total > 0 && <p className="catatG" role="status">{T`Totalnya ${rp(total)}, kira-kira ${rp(Math.floor(total / 30))} per hari.`}</p>}</>}
+      <div className="alat">{i > 0 && <Tombol jenis="garis" onClick={() => setI(i - 1)}>{T`Kembali`}</Tombol>}<button className="btn utama" disabled={!siap}>{i < 3 ? T`Lanjut` : T`Buka AturDuitku`}<ArrowRight size={18} aria-hidden /></button></div></form></Kertas>
 }
 
 // Data di perangkat ini dan di akun sama-sama berubah. Tidak ada yang ditimpa sebelum pengguna memilih.

@@ -28,7 +28,7 @@ export const temuan = (s, r, h, u, kini = iso()) => {
   if (dekat) tambah('dekat', 'save', T`${dekat.nama} sudah ${Math.floor(dekat.kumpul / dekat.target * 100)}%. Kurang ${u(dekat.target - dekat.kumpul)} lagi.`, { hal: 'goals' })
   if (h.runtun >= 7) tambah('runtun', 'cheer', T`Kebiasaanmu sudah jalan ${h.runtun} hari berturut-turut. Pertahankan!`, { hal: 'habit' })
   if (r.masuk && !r.nabung) tambah('nabung', 'save', T`Bulan ini belum ada yang ditabung. Mau mulai sedikit?`, { hal: 'goals' })
-  if (!out.length) { const t = teratas(r)[0]; t ? tambah('atas', 'guide', T`Paling banyak keluar untuk ${t.nama}: ${u(t.belanja)}.`, { lembar: 'analisis', isi: { id: t.id } }) : tambah('mulai', 'wave', T`Catat transaksi pertamamu, nanti kubantu baca polanya.`, { lembar: 'tx' }) }
+  if (!out.length) { const t = teratas(r)[0]; t ? tambah('atas', 'guide', T`Paling banyak keluar untuk ${t.nama}: ${u(t.belanja)}.`, { lembar: 'analisis', isi: { id: t.id } }) : s.tx.length ? tambah('sepi', 'wave', T`Belum ada belanja yang tercatat di periode ini. Mulai dari yang terakhir kamu ingat.`, { lembar: 'tx' }) : tambah('mulai', 'wave', T`Catat transaksi pertamamu, nanti kubantu baca polanya.`, { lembar: 'tx' }) }
   return out
 }
 // Pertanyaan untuk Oyen yang diambil dari keadaan catatan sekarang, bukan daftar tetap.

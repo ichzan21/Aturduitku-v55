@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from "react"
 import Tampilan from "./baru/App.jsx";
 import { padaKini } from "./baru/jembatan.js";
 import { iso } from "./baru/uang.js";
+import { lakukan } from "./baru/pembukuan.js";
 import { fetchAdminMonitoring, monitoringFailureContext } from "./adminMonitoringRequest.js";
 import { aiWelcome, aiQuickPrompts, aiResponseInstruction } from "./aiPresentation.js";
 import {
@@ -2245,11 +2246,12 @@ Saldo amplop bertambah.`}]);
   };
 
   // ── ONBOARDING HANDLER ─────────────────────────────────────────────────────
-  const handleOnboardDone = ({nama, dompet, budget}) => {
+  const handleOnboardDone = ({nama, dompet, budget, mulai=1}) => {
     const alokasi={1:budget.makan,2:budget.transport,3:budget.tagihan};
-    setS({...s,name:nama,
+    const awal={...s,name:nama,panduan:{mulai:true,lewat:[]},
       dompet:dompet.map((d,i)=>({id:i+1,tipe:d.tipe,nama:d.nama.trim(),norek:"",saldo:storeMoney(d.saldo||0),icon:DOMPET_ICONS[d.tipe]||"PAY"})),
-      budgets:INIT_BUDGETS.map(b=>alokasi[b.id]?{...b,alokasi:storeMoney(alokasi[b.id])}:b)});
+      budgets:INIT_BUDGETS.map(b=>alokasi[b.id]?{...b,alokasi:storeMoney(alokasi[b.id])}:b)};
+    setS(mulai>1?lakukan(awal,{type:"set",set:{mulai}}).state||awal:awal);
     setAccountResetCompleted(false);
     try{localStorage.setItem("aturduitku_onboarded","1");}catch(e){}
     try{if(fireUser?.uid) localStorage.setItem(LOCAL_OWNER_KEY, fireUser.uid);}catch(e){}

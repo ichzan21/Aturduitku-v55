@@ -86,7 +86,7 @@ export function keBaru(asli, ui = {}, kini = iso()) {
     utang: (o.utang || []).map(u => { const jml = N(u.jml); return { id: u.id, nama: String(u.nama || ''), jenis: u.tipe === 'piutangBisnis' ? 'bisnis' : u.tipe === 'piutang' ? 'piutang' : 'utang', jml, bayar: isOutstandingDebt(u) ? bulat(jml - remainingDebtAmount(u)) : jml, tempo: tanggalSah(u.tempo), penyedia: u.provider || 'Lainnya', catatan: String(u.ket || ''), tgl: tanggalSah(u.tgl), cicilan: u.cicilan || [] } }),
     aset: (o.asetTetap || []).map(a => ({ id: a.id, nama: String(a.nama || ''), nilai: N(a.nilai), ket: String(a.ket || ''), riwayat: riwayatAset(a, txs, kini) })),
     rutin: (o.recurring || []).map(x => ({ id: x.id, nama: String(x.nama || ''), tipe: x.tipe === 'pemasukan' ? 'in' : 'out', jml: N(x.jml), dompet: D(x.dompetId), kat: x.tipe === 'pemasukan' ? null : kat.find(k => sameId(k.id, x.katId))?.id ?? null, masuk: x.tipe === 'pemasukan' && typeof x.katId === 'string' ? x.katId : '', hari: Math.max(1, Math.min(31, Number(x.hari) || 1)), aktif: !!x.aktif, akhir: mulaiRutin(x.id) })),
-    tutup: Array.isArray(o.tutup) ? o.tutup : [], cek: Array.isArray(o.cek) ? o.cek : [], tepis: Object.keys(o.dismissedAlerts || {}),
+    tutup: Array.isArray(o.tutup) ? o.tutup : [], cek: Array.isArray(o.cek) ? o.cek : [], tepis: Object.keys(o.dismissedAlerts || {}), panduan: o.panduan?.mulai && !o.panduan.tutup ? { lewat: Array.isArray(o.panduan.lewat) ? o.panduan.lewat : [] } : null,
     set: { tema: ui.tema || 'auto', sembunyi: !!ui.sembunyi, bahasa: ui.bahasa === 'en' ? 'en' : 'id', email: ui.email || '', admin: !!ui.admin, simpel: !!ui.simpel, mulai: h, darurat: N(o.targetDana), uang: normalizeCurrency(o.currency), urut: milik.urut || null, menu: milik.menu || null },
   }
 }

@@ -51,3 +51,20 @@ test('jawaban Oyen menunjuk halaman yang dibahas, paling banyak dua', () => {
   assert.deepEqual(halamanDari('Cek **budget** makan dulu. Budget itu hampir habis, lalu isi goal Liburan. Laporan nanti.'), ['budget', 'goals'])
   assert.deepEqual(halamanDari('Halo, ada yang bisa kubantu?'), [])
 })
+
+test('panduan akun baru mencentang sendiri dari isi catatan', async () => {
+  const { langkahPanduan } = await import('../src/baru/panduan.js')
+  const kosong = { dompet: [{ id: 1, saldo: 0 }], kat: [{ alokasi: 0, sub: [] }], tx: [], rutin: [], goals: [], panduan: { lewat: [] } }
+  const p = langkahPanduan(kosong)
+  assert.deepEqual(p.langkah.map(x => x.k), ['saldo', 'budget', 'catat', 'rutin', 'goal']); assert.equal(p.beres, 0); assert.equal(p.kini.k, 'saldo')
+  const q = langkahPanduan({ ...kosong, dompet: [{ id: 1, saldo: 5000 }], tx: [{ tipe: 'out' }], panduan: { lewat: ['budget'] } })
+  assert.equal(q.beres, 3); assert.equal(q.kini.k, 'rutin'); assert.equal(q.langkah[1].lewat, true)
+  assert.equal(langkahPanduan({ ...kosong, panduan: null }), null)
+  const akhir = langkahPanduan({ dompet: [{ id: 1, saldo: 1 }], kat: [{ alokasi: 1, sub: [{ tempo: 5 }] }], tx: [{ tipe: 'out' }], rutin: [], goals: [{}], panduan: { lewat: [] } })
+  assert.equal(akhir.kini, undefined); assert.equal(akhir.beres, 5)
+})
+test('sapaan pertama hanya untuk akun yang belum punya transaksi', async () => {
+  const { temuan } = await import('../src/baru/temuan.js')
+  const r = { kat: [], tx: [], alokasi: 0, masuk: 0, nabung: 0 }, s = { tx: [], goals: [], utang: [], rutin: [] }, h = { runtun: 0 }
+  assert.equal(temuan(s, r, h, String)[0].id, 'mulai'); assert.equal(temuan({ ...s, tx: [{ tipe: 'out', tgl: '2026-07-01', jml: 1 }] }, r, h, String)[0].id, 'sepi')
+})
