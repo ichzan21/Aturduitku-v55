@@ -37,3 +37,4 @@
 @media(max-width:620px){.depan1 .layar1 picture{display:block;width:min(270px,72%);margin:auto}.depan1 .layar1 picture img{width:100%;border-width:7px 7px 0;border-radius:30px 30px 0 0}.depan1 .fitur1 article picture{width:calc(100% - 24px);height:330px;overflow:hidden;padding:7px 7px 0;margin-top:0}.depan1 .fitur1 article img{width:100%;border-radius:22px 22px 0 0}}
 @media(min-width:621px) and (max-width:900px) and (min-height:900px){.depan1 .lengket{grid-template-rows:auto auto;align-content:center;gap:56px}.depan1 .adegan{height:44svh}}
 @media(max-width:400px){.depan1 .nav1{width:calc(100% - 24px)}}
+.depan1 .nav1{top:calc(14px + env(safe-area-inset-top,0px));margin-top:calc(14px + env(safe-area-inset-top,0px))}

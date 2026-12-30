@@ -3,6 +3,10 @@ import AKUN from './en-akun.js'
 
 export default {
   ...AKUN,
+  'Tambah transaksi': 'Add transaction',
+  'Ubah alokasi {0}': 'Edit allocation for {0}',
+  'Total alokasi': 'Total allocated',
+  'Seret uang ke amplop, atau pilih uang lalu ketuk amplopnya.': 'Drag money to an envelope, or select an amount and tap an envelope.',
   // Menu dan label umum
   'Harian': 'Daily', 'Rencana': 'Plan', 'Lainnya': 'Other', 'Menu': 'Menu', 'Home': 'Home', 'Dompet': 'Wallet', 'Transaksi': 'Transactions', 'Budget': 'Budget', 'Amplop': 'Envelopes', 'Goals': 'Goals', 'Habit': 'Habits', 'Aset': 'Assets', 'Utang': 'Debts', 'Laporan': 'Reports', 'Setting': 'Settings', 'Admin': 'Admin',
   'amplop': 'envelope', 'goal': 'goal', 'Goal': 'Goal', 'Target dana': 'Target amount', 'Ingin tercapai': 'Reach it by', 'kebiasaan': 'habit', 'aset': 'asset', 'Perkiraan nilai': 'Estimated value', 'catatan utang': 'debt', 'Jumlah': 'Amount', 'Jatuh tempo': 'Due date', 'kategori': 'category', 'Alokasi per bulan': 'Monthly allocation', 'transaksi rutin': 'recurring transaction', 'Nominal': 'Amount',

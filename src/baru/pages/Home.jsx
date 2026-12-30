@@ -1,6 +1,6 @@
 import { T } from '../bahasa.js'
 import { Fragment, useMemo, useState } from 'react'
-import { ArrowRight, ArrowUpDown, Eye, EyeOff, Scale } from 'lucide-react'
+import { ArrowRight, ArrowUpDown, Eye, EyeOff, Plus, Scale, Wallet } from 'lucide-react'
 import { Panggung } from '../App.jsx'
 import { Bar, Baris, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronRight, Kosong, Laci, Oyen, Skor, Tombol, Uang, useApp, useUang } from '../ui.jsx'
 import { Garis, Jejak, Percik } from '../grafik.jsx'
@@ -55,6 +55,10 @@ export default function Home() {
     <p className="salam">{s.nama ? T`Selamat ${T(jam < 11 ? 'pagi' : jam < 15 ? 'siang' : jam < 18 ? 'sore' : 'malam')}, ${s.nama}` : T`Selamat ${T(jam < 11 ? 'pagi' : jam < 15 ? 'siang' : jam < 18 ? 'sore' : 'malam')}`}</p>
     <h1>{!r.alokasi ? T`Belanja hari ini` : r.aman < 0 ? T`Hari ini lewat jatah` : T`Hari ini aman belanja`}<strong><Uang n={r.alokasi ? Math.abs(r.aman) : r.pakaiHariIni} /></strong></h1>
     <p className="sub">{r.alokasi ? <>{T`Jatah hari ini ${U(r.jatah)}${r.pakaiHariIni > 0 && <>{T`, sudah terpakai ${u(r.pakaiHariIni)}`}</>}. Sisa budget ${u(r.sisa)} untuk ${r.hariSisa} hari.`}</> : <>{T`Atur budget dulu supaya jatah harianmu bisa dihitung. `}<button type="button" className="tautan" onClick={() => go('budget')}>{T`Atur budget`}</button></>}</p>
+    {(!s.tx.length || !s.dompet.length) && <div className="mulai-catat">
+      <Tombol onClick={() => buka('dompet')} jenis={s.dompet.length ? 'tipis' : 'utama'}><Wallet size={18} />{T`Tambah dompet`}</Tombol>
+      {!!s.dompet.length && <Tombol onClick={() => buka('tx')}><Plus size={18} />{T`Tambah transaksi`}</Tombol>}
+    </div>}
     <Ketik />
     <button type="button" className="chip bolehbtn" onClick={() => buka('timbang')}><Scale size={17} aria-hidden />{T`Mau beli sesuatu? Cek dulu`}</button>
     <Jejak hari={hari} nilai={nilai} kini={kini} onPilih={d => buka('daftar', { judul: tgl(d, true), saring: t => t.tgl === d })} /></div>

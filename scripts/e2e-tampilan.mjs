@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { mulai } from './helpers/server-tiruan.mjs'
 import { akun } from './data-uji.mjs'
+import { pairImportedInternalTransfers } from '../src/financeLedger.js'
 
 const m = await mulai(), T = [], uji = (nama, opsi, f) => T.push({ nama, opsi, f })
 const N = v => Number(v), saldo = (d, id) => N(d.dompet.find(x => String(x.id) === String(id)).saldo), baruTx = d => [...d.txs].sort((a, b) => b.id - a.id)[0]
@@ -156,6 +157,83 @@ uji('admin: aktifkan, periksa data, ganti kata sandi, pantau error', { data: aku
   await t.tekan('Tandai selesai'); await t.p.waitForTimeout(400); assert.ok(kirim.some(k => k.action === 'resolve_incident'))
 })
 uji('halaman admin tertutup untuk akun biasa', { data: akun() }, async t => { await t.ke('admin'); await t.ada('Akun yang sedang dipakai bukan akun admin.') })
+
+for (const lebar of [390, 1280]) {
+  const hp = lebar === 390
+  uji('keluhan: mulai lagi dan tombol aman dari notch ' + lebar, { data: akun({ txs: [], dompet: [], amplop: [], utang: [], goals: [] }), lebar, hp }, async t => {
+    await t.ke('home')
+    const p = t.p
+    await p.addStyleTag({ content: ':root{--aman-atas:59px}' })
+    const atas = p.locator('.atas button:visible')
+    await atas.first().waitFor()
+    assert.ok(await atas.evaluateAll(nodes => nodes.every(el => {
+      const r = el.getBoundingClientRect()
+      return r.top >= 59 && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+    })))
+    await t.tekan('Tambah dompet', p.locator('.mulai-catat'))
+    await t.L().locator('#d-nama').fill('Dompet baru')
+    await t.nominal(90000, 'Saldo sekarang')
+    await t.simpan('Simpan dompet')
+    assert.equal((await t.tersimpan(1)).dompet.length, 1)
+    await t.tekan('Tambah transaksi', p.locator('.mulai-catat'))
+    await t.tuts('20000')
+    await t.simpan()
+    const data = await t.tersimpan(2)
+    assert.equal(data.txs.length, 1)
+    assert.equal(Number(data.dompet[0].saldo), 70000)
+    await t.ke('transaksi')
+    await t.tekan('Tambah transaksi', p.locator('.kepala'))
+    await t.L().waitFor()
+  })
+  uji('keluhan: alokasi hanya berubah setelah disimpan ' + lebar, { data: akun(), lebar, hp }, async t => {
+    await t.ke('budget')
+    const row = t.p.locator('.jatah').filter({ hasText: 'Transportasi' }).first()
+    const bar = row.locator('.geser')
+    await bar[hp ? 'tap' : 'click']({ position: { x: 32, y: 20 } })
+    await t.p.waitForTimeout(1900)
+    assert.equal(t.akun.simpan, 0)
+    assert.equal(await row.getByRole('slider').count(), 0)
+    const ubah = () => t.tekan('Ubah alokasi Transportasi', row)
+    await ubah()
+    const slider = row.getByRole('slider')
+    await slider.press('Home')
+    await slider.blur()
+    await t.tekan('Batal', row)
+    await ubah()
+    assert.equal(await slider.inputValue(), '500000')
+    await slider.press('ArrowLeft')
+    const nilai = Number(await slider.inputValue())
+    assert.ok(nilai < 500000)
+    await t.tekan('Simpan', row)
+    const data = await t.tersimpan(1)
+    assert.equal(Number(data.budgets.find(b => b.id === 2).alokasi), nilai)
+    // The loader backfills dates and pairs imports. Only the pairing timestamp varies.
+    const expected = pairImportedInternalTransfers(akun().txs.map(tx => ({
+      ...tx, bulan: new Date(tx.tgl).toLocaleString('id-ID', { month: 'long', timeZone: 'UTC' }), tahun: tx.tgl.slice(0, 4),
+    })), akun().dompet).transactions
+    const records = txs => txs.map(({ internalTransferMatchedAt, ...tx }) => tx)
+    assert.deepEqual(records(data.txs), records(expected))
+    await t.tekan('Ubah alokasi Tagihan & Utilitas')
+    const sub = t.p.getByRole('slider', { name: 'Alokasi Tagihan & Utilitas' })
+    await sub.press('Home')
+    await t.tekan('Simpan', t.p.locator('.aksi-alokasi'))
+    const tagihan = (await t.tersimpan(2)).budgets.find(b => b.id === 3)
+    assert.deepEqual(t.akun.data.txs, data.txs)
+    assert.equal(Number(tagihan.alokasi), 0)
+    assert.deepEqual(tagihan.sub, akun().budgets.find(b => b.id === 3).sub)
+    await t.tekan('Periode sebelumnya')
+    assert.equal(await t.p.locator('.atur-alokasi').count(), 0)
+  })
+  uji('keluhan: ringkasan seluruh amplop ' + lebar, { data: akun({ amplop: [...akun().amplop, { ...akun().amplop[0], id: 32, nama: 'Jajan', alokasi: '25123', terpakai: '5000' }] }), lebar, hp }, async t => {
+    await t.ke('amplop')
+    const ringkasan = t.p.locator('.total-amplop')
+    await ringkasan.waitFor()
+    const angka = () => ringkasan.locator('dd').evaluateAll(a => a.map(i => i.textContent.replace(/\D/g, '')))
+    assert.deepEqual(await angka(), ['315123', '45000', '270123'])
+    await t.tekan('Sembunyikan nominal')
+    assert.deepEqual(await angka(), ['', '', ''])
+  })
+}
 
 const saring = process.argv[2], antre = T.filter(t => !saring || t.nama.includes(saring)); let gagal = 0; const n = antre.length
 await Promise.all(Array.from({ length: 4 }, async () => { while (antre.length) { const t = antre.shift(), x = await m.buka(t.opsi)
