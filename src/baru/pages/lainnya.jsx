@@ -33,8 +33,49 @@ export function Laporan() {
 }
 
 const BAG = (id, judul, isi) => <section id={'set-' + id} className="kelompok" key={id}><h2>{judul}</h2><div>{isi}</div></section>
+function TutupBuku() {
+  const { s, act, tanya, kini } = useApp(), { U } = useUang()
+  const sekarang = kini.slice(0, 7)
+  const [ym, pilih] = useState(sekarang)
+  const [tahun, bln] = ym.split('-').map(Number)
+  const akhir = Number(sekarang.slice(0, 4))
+  const riwayat = [...s.tutup].sort((a, b) => b.ym.localeCompare(a.ym))
+  const awal = useMemo(() => [...s.tx, ...s.tutup].reduce((min, x) => {
+    const y = Number((x.tgl || x.ym || '').slice(0, 4))
+    return y >= 1000 && y < min ? y : min
+  }, akhir - 10), [s.tx, s.tutup, akhir])
+  const { masuk, keluar } = rekap(s.tx, ...periode(ym, 1))
+  const nama = namaBulan(ym)
+  const label = riwayat.some(t => t.ym === ym) ? T`Perbarui catatan ${nama}` : T`Tutup buku ${nama}`
+  const konfirmasi = () => tanya({
+    judul: label + '?', ya: T`Simpan`,
+    isi: T`Simpan ringkasan ${nama}? Saldo dan transaksi tidak berubah.`,
+    aksi: () => act({ type: 'tutupBuku', ym, masuk, keluar }, T`Ringkasan ${nama} disimpan`),
+  })
+  return <Laci judul={<>{T`Tutup buku`}</>}>
+    <div className="periode-buku">
+      <label>{T`Tahun tutup buku`}<select value={tahun} onChange={e => {
+        const next = e.target.value + ym.slice(4)
+        pilih(next > sekarang ? sekarang : next)
+      }}>{Array.from({ length: akhir - awal + 1 }, (_, i) => <option key={i}>{akhir - i}</option>)}</select></label>
+      <label>{T`Bulan tutup buku`}<select value={bln} onChange={e => pilih(tahun + '-' + e.target.value.padStart(2, '0'))}>
+        {Array.from({ length: tahun === akhir ? Number(sekarang.slice(5)) : 12 }, (_, i) => <option key={i} value={i + 1}>{bulan(i)}</option>)}
+      </select></label>
+    </div>
+    <dl className="rekap-buku">
+      <div><dt>{T`Pemasukan`}</dt><dd>{U(masuk)}</dd></div>
+      <div><dt>{T`Pengeluaran`}</dt><dd>{U(keluar)}</dd></div>
+      <div><dt>{T`Selisih`}</dt><dd>{U(masuk - keluar)}</dd></div>
+    </dl>
+    <Tombol onClick={konfirmasi}>{label}</Tombol>
+    {!!riwayat.length && <><h3>{T`Riwayat tutup buku`}</h3><ul className="cek">{riwayat.map(t =>
+      <li key={t.ym}><button type="button" className="tautan" onClick={() => pilih(t.ym)}>{namaBulan(t.ym)}</button><small>{T`masuk ${U(t.masuk)}, keluar ${U(t.keluar)}`}</small></li>
+    )}</ul></>}
+  </Laci>
+}
+
 export function Setting() {
-  const { s, r, act, buka, go, tanya, otak } = useApp(), { U } = useUang(), { akun, sinkron, verifikasi, bantuan, pasang } = otak, izin = 'Notification' in window ? Notification.permission : 'tidak', [nama, setNama] = useState(s.nama), berkas = useRef(), jatuh = rutinJatuh(s), ym = iso().slice(0, 7), sudah = s.tutup.find(t => t.ym === ym), terlihat = MENU.flatMap(m => m[1].map(x => x[0])).filter(k => tampak(s, k)), dipakai = menuDipakai(s), sama = a => a.length === terlihat.length && a.every(k => terlihat.includes(k)), paket = !dipakai || terlihat.length >= 11 ? 'semua' : Object.keys(MODE).find(k => sama(MODE[k]))
+  const { s, r, act, buka, go, tanya, otak } = useApp(), { U } = useUang(), { akun, sinkron, verifikasi, bantuan, pasang } = otak, izin = 'Notification' in window ? Notification.permission : 'tidak', [nama, setNama] = useState(s.nama), berkas = useRef(), jatuh = rutinJatuh(s), terlihat = MENU.flatMap(m => m[1].map(x => x[0])).filter(k => tampak(s, k)), dipakai = menuDipakai(s), sama = a => a.length === terlihat.length && a.every(k => terlihat.includes(k)), paket = !dipakai || terlihat.length >= 11 ? 'semua' : Object.keys(MODE).find(k => sama(MODE[k]))
   return <><Panggung judul={T`Setting`} ket={T`Akun, tampilan, keuangan, dan datamu`}><nav className="lompatan" aria-label={T`Kelompok pengaturan`}>{[['akun', T`Akun`], ['tampilan', T`Tampilan`], ['keuangan', T`Keuangan`], ['data', T`Data dan bantuan`]].map(([k, t]) => <button type="button" className="chip" key={k} onClick={() => document.getElementById('set-' + k).scrollIntoView({ behavior: 'smooth', block: 'start' })}>{t}</button>)}</nav></Panggung>
     <div className="lantai atur">{BAG('akun', T`Akun`, <><Laci judul={<>{T`Akun yang dipakai`}</>}><div className="barisan rata">{akun.foto ? <img className="ik" src={akun.foto} alt="" referrerPolicy="no-referrer" /> : <span className="ik f-lilac"><UserRound size={22} aria-hidden /></span>}<span><b>{akun.nama || s.nama}</b><small>{akun.email}{akun.admin && `, ${T`admin`}`}</small></span><Tombol jenis="garis" onClick={() => tanya({ judul: T`Keluar dari akun ini?`, isi: sinkron.status === 'saved' || sinkron.status === 'idle' ? T`Catatanmu tersimpan di akun. Masuk lagi kapan saja untuk melanjutkan.` : T`Perubahan terakhir belum tersimpan ke akun. Tunggu sebentar sebelum keluar.`, ya: T`Keluar akun`, aksi: otak.keluar })}><LogOut size={18} aria-hidden />{T`Keluar akun`}</Tombol></div>
         {!akun.terverifikasi && <div className="barisan"><span><b>{T`Email belum diverifikasi`}</b><small>{verifikasi.tunggu > 0 ? T`Email sudah dikirim. Cek kotak masuk dan folder spam. Bisa dikirim ulang dalam ${verifikasi.tunggu} detik.` : T`Supaya akunmu bisa dipulihkan kalau lupa kata sandi.`}</small></span><Tombol jenis="garis" disabled={verifikasi.sibuk || verifikasi.tunggu > 0} onClick={verifikasi.kirim}>{verifikasi.sibuk ? T`Mengirim…` : T`Kirim email verifikasi`}</Tombol></div>}
@@ -44,7 +85,7 @@ export function Setting() {
       <Laci judul={<>{T`Menu yang dipakai`}</>}><p>{T`Sembunyikan yang tidak kamu perlukan. Datanya tetap tersimpan.`}</p><Pilih label={T`Paket menu`} nilai={paket} onPilih={k => act({ type: 'set', set: { simpel: false, menu: MODE[k] || null } })} opsi={[['belanja', T`Belanja saja`], ['kas', T`Uang harian`], ['semua', T`Lengkap`]]} />
         <div className="chips pilihmenu">{MENU.flatMap(m => m[1]).filter(([k]) => k !== 'home' && k !== 'setting' && k !== 'admin').map(([k, t, I]) => <Chip key={k} aktif={tampak(s, k)} onClick={() => act({ type: 'set', set: { simpel: false, menu: tampak(s, k) ? terlihat.filter(x => x !== k) : [...terlihat, k] } })}><I size={16} aria-hidden />{T(t)}</Chip>)}</div></Laci></>)}
       {BAG('keuangan', T`Keuangan`, <><Laci aksi={<Tombol jenis="garis" onClick={() => buka('form', { di: 'rutin' })}><Plus size={18} />{T`Rutin`}</Tombol>} judul={<>{T`Transaksi rutin`}</>}>{s.rutin.map(x => <article className="olah" key={x.id}><div><b>{x.nama}</b><small>{T`${U(x.jml)}, tiap tanggal ${x.hari}${!x.aktif && T`, nonaktif`}`}</small></div><div className="alat">{jatuh.includes(x) && <Tombol onClick={() => act({ type: 'rutin', id: x.id }, T`${x.nama} dicatat`)}>{T`Catat`}</Tombol>}<button type="button" className="saklar mini" role="switch" aria-checked={x.aktif} aria-label={T`Aktifkan ` + x.nama} onClick={() => act({ type: 'simpan', di: 'rutin', item: { ...x, aktif: !x.aktif } })}><i /></button><button type="button" className="bulat" aria-label={T`Ubah ` + x.nama} onClick={() => buka('form', { di: 'rutin', edit: x })}><Pencil size={18} /></button><button type="button" className="bulat" aria-label={T`Hapus ` + x.nama} onClick={() => tanya({ judul: T`Hapus ${x.nama}?`, isi: T`Transaksi yang sudah dicatat tetap ada.`, ya: T`Hapus`, aksi: () => act({ type: 'buang', di: 'rutin', id: x.id }, T`${x.nama} dihapus`) })}><Trash2 size={18} /></button></div></article>)}{!s.rutin.length && <Kosong kecil judul={T`Belum ada transaksi rutin`} gaya="guide">{T`Tambahkan langganan atau tagihan yang berulang tiap bulan.`}</Kosong>}</Laci>
-        <Laci judul={<>{T`Tutup buku`}</>}><p>{T`Simpan angka bulan ini sebagai pembanding. Saldo dan transaksi tidak berubah.`}</p><Tombol jenis="garis" onClick={() => { const x = rekap(s.tx, ...periode(ym, 1)); act({ type: 'atur', nilai: { tutup: [{ ym, masuk: x.masuk, keluar: x.keluar }, ...s.tutup.filter(t => t.ym !== ym)] } }, T`Buku bulan ini disimpan`) }}>{sudah ? T`Perbarui catatan ${namaBulan(ym)}` : T`Tutup buku ${namaBulan(ym)}`}</Tombol>{s.tutup.length > 0 && <ul className="cek">{s.tutup.map(t => <li key={t.ym}><span>{namaBulan(t.ym)}</span><small>{T`masuk ${U(t.masuk)}, keluar ${U(t.keluar)}`}</small></li>)}</ul>}</Laci></>)}
+        <TutupBuku /></>)}
       {BAG('data', T`Data dan bantuan`, <><Laci judul={<>{T`Penyimpanan`}</>}><Tersimpan />{(sinkron.disimpan || sinkron.cadangan) && <p>{sinkron.disimpan && T`Terakhir disimpan ${waktu(sinkron.disimpan)}. `}{sinkron.cadangan && T`Cadangan server terakhir ${waktu(sinkron.cadangan)}.`}</p>}<div className="alat"><Tombol jenis="garis" onClick={otak.unduhCadangan}><Download size={18} />{T`Unduh cadangan`}</Tombol><Tombol jenis="garis" onClick={() => berkas.current.click()}><Upload size={18} />{T`Pulihkan dari berkas`}</Tombol></div><input ref={berkas} type="file" hidden accept=".json" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) tanya({ judul: T`Pulihkan dari ${f.name}?`, isi: T`Semua catatan sekarang diganti isi berkas ini. Unduh cadangan dulu kalau ragu.`, ya: T`Pulihkan`, aksi: () => otak.pulihkanBerkas(f) }) }} /></Laci>
         {(izin !== 'tidak' || !pasang.terpasang) && <Laci judul={<>{T`Di perangkat ini`}</>}>{izin !== 'tidak' && <div className="barisan"><span><b>{T`Pengingat tagihan dan budget`}</b><small>{izin === 'granted' ? T`Aktif. Muncul saat aplikasi terbuka.` : izin === 'denied' ? T`Diblokir. Izinkan notifikasi untuk situs ini di setelan browser.` : T`Muncul saat aplikasi terbuka`}</small></span>{izin === 'default' && <Tombol jenis="garis" onClick={otak.izinNotif}><Bell size={18} aria-hidden />{T`Aktifkan`}</Tombol>}</div>}
           {!pasang.terpasang && <div className="barisan"><span><b>{T`Pasang ke layar utama`}</b><small>{pasang.ios ? T`Di Safari, ketuk Bagikan lalu pilih Tambah ke Layar Utama.` : pasang.bisa ? T`Dibuka seperti aplikasi biasa` : T`Buka menu browser, lalu pilih Pasang aplikasi atau Tambahkan ke layar utama.`}</small></span>{pasang.bisa && <Tombol jenis="garis" onClick={pasang.jalankan}>{T`Pasang aplikasi`}</Tombol>}</div>}</Laci>}

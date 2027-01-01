@@ -16,9 +16,10 @@ import { reconcileWalletBalance } from '../walletReconciliation.js'
 import { moveTransactionWithinDate } from '../transactionList.js'
 import { findWalletForProvider } from '../bankImport.js'
 import { normalizeCurrency } from '../moneyFormat.js'
-import { bisaUbah, ikonBaru, ikonLama, namaTx, padaKini, arahkan, tanggalSah } from './jembatan.js'
+import { bisaUbah, ikonBaru, ikonLama, namaTx, padaKini, arahkan, tanggalSah, keBaru } from './jembatan.js'
 import { PENYEDIA } from './data.js'
-import { iso, rp, MATA } from './uang.js'
+import { iso, rp, MATA, periode } from './uang.js'
+import { rekap } from './buku.js'
 import { T } from './bahasa.js'
 
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
@@ -295,6 +296,17 @@ function jalankan(o, a, id, kini) {
 }
 
 export function lakukan(asli, a, { kini = iso(), id = Date.now() } = {}) {
+  // Closing a calendar month must not advance the budget or rewrite the ledger.
+  if (a.type === 'tutupBuku') {
+    const { ym } = a
+    if (!/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(ym) || ym > kini.slice(0, 7)) return { error: T`Periode tutup buku tidak valid.` }
+    const s = keBaru(asli, {}, kini)
+    const { masuk, keluar } = rekap(s.tx, ...periode(ym, 1))
+    if (masuk !== a.masuk || keluar !== a.keluar) return { error: T`Catatan berubah. Periksa kembali ringkasannya.` }
+    const record = { ...s.tutup.find(t => t.ym === ym), ym, masuk, keluar }
+    const history = [record, ...s.tutup.filter(t => t.ym !== ym)].sort((x, y) => y.ym.localeCompare(x.ym))
+    return { state: ATUR.tutup(asli, history) }
+  }
   let bebas = Math.trunc(id); const terpakai = new Set([asli.txs, asli.amplop, asli.goals, asli.utang, asli.asetTetap, asli.dompet, asli.habits, asli.recurring, asli.budgets].flatMap(x => (x || []).map(y => String(y?.id))))
   while (terpakai.has(String(bebas)) || terpakai.has(String(bebas + 1))) bebas += 2
   try {

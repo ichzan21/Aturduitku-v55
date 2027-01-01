@@ -35,6 +35,12 @@ aside :focus-visible{outline-color:#fff}
 .bawah,.bulat.oy{display:none}
 :root{--aman-atas:env(safe-area-inset-top,0px)}
 .atas{display:flex;gap:8px;align-items:center;margin-bottom:26px!important;padding-top:var(--aman-atas);padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}
+.periode-buku{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:12px}
+.periode-buku label{display:grid;gap:6px;font-size:14px;font-weight:600}
+.periode-buku select{width:100%;min-height:44px}
+.rekap-buku div{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;padding-block:6px}
+.rekap-buku dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+.rekap-buku div:last-child{border-top:1px solid var(--line)}
 .mulai-catat{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
 .mulai-catat .btn{flex:1 1 auto}
 .jatah .atur-alokasi{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;min-height:44px;min-width:44px;color:var(--brand);flex-wrap:wrap}

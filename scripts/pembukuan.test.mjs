@@ -1,6 +1,21 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { lakukan } from '../src/baru/pembukuan.js'
+test('tutup buku lintas tahun tidak mengubah data selain ringkasan', () => {
+  const awal = akun({ txs: [
+    { id: 1, tipe: 'pemasukan', jml: '45000', tgl: '2026-12-01', dompetId: 1 },
+    { id: 2, tipe: 'pengeluaran', jml: '12000', tgl: '2026-12-31', dompetId: 1 },
+    { id: 3, tipe: 'pengeluaran', jml: '1000', tgl: '2027-01-01', dompetId: 1 },
+  ], budgetStartDay: 27, tutup: [{ ym: '2026-12', masuk: 0, keluar: 0 }] })
+  const salinan = structuredClone(awal)
+  const aksi = { type: 'tutupBuku', ym: '2026-12', masuk: 45000, keluar: 12000 }
+  const run = a => lakukan(awal, a, { kini: '2027-01-03' })
+  assert.deepEqual(run(aksi).state, { ...salinan, tutup: [{ ym: aksi.ym, masuk: 45000, keluar: 12000 }], prevPemasukan: '45000', prevPengeluaran: '12000' })
+  assert.ok(run({ ...aksi, masuk: 0 }).error)
+  assert.ok(run({ ...aksi, ym: '2027-02', masuk: 0, keluar: 0 }).error)
+  assert.deepEqual(awal, salinan)
+})
+
 import { keBaru } from '../src/baru/jembatan.js'
 import { budgetsForPeriod, normalizeBudgetPeriods } from '../src/budgetPeriods.js'
 import { displayNumber as N, walletDeltasForTransaction } from '../src/financeLedger.js'

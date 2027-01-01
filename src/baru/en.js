@@ -3,6 +3,13 @@ import AKUN from './en-akun.js'
 
 export default {
   ...AKUN,
+  'Tahun tutup buku': 'Closing year',
+  'Bulan tutup buku': 'Closing month',
+  'Riwayat tutup buku': 'Closing history',
+  'Simpan ringkasan {0}? Saldo dan transaksi tidak berubah.': 'Save the summary for {0}? Balances and transactions will not change.',
+  'Ringkasan {0} disimpan': 'Summary saved for {0}',
+  'Periode tutup buku tidak valid.': 'Invalid closing period.',
+  'Catatan berubah. Periksa kembali ringkasannya.': 'Records changed. Review the summary again.',
   'Tambah transaksi': 'Add transaction',
   'Ubah alokasi {0}': 'Edit allocation for {0}',
   'Total alokasi': 'Total allocated',

@@ -160,6 +160,41 @@ uji('halaman admin tertutup untuk akun biasa', { data: akun() }, async t => { aw
 
 for (const lebar of [390, 1280]) {
   const hp = lebar === 390
+  uji('tutup buku Desember dari Januari ' + lebar, { data: akun({ tutup: [{ ym: '2027-01', masuk: 55000, keluar: 5000 }] }), lebar, hp, kini: '2027-01-05T09:00:00+08:00' }, async t => {
+    await t.ke('setting')
+    const y = t.p.getByLabel('Tahun tutup buku'), m = t.p.getByLabel('Bulan tutup buku')
+    await y.waitFor()
+    assert.equal(await m.locator('option').count(), 1)
+    await y.selectOption('2026')
+    await m.selectOption('12')
+    const btn = 'Tutup buku Desember 2026'
+    await t.tekan(btn)
+    await t.simpan('Batal')
+    await t.tanpaLembar()
+    await t.p.waitForTimeout(2100)
+    const n = t.akun.simpan
+    const before = structuredClone(t.akun.data)
+    assert.equal(before.tutup.length, 1)
+    await t.tekan(btn)
+    await t.simpan()
+    const data = await t.tersimpan(n + 1)
+    assert.deepEqual(data.dompet, before.dompet)
+    const ledger = d => d.txs.map(({ id, tipe, tgl, jml, dompetId, dompetTo, ket, biaya }) => ({ id, tipe, tgl, jml, dompetId, dompetTo, ket, biaya }))
+    assert.deepEqual(ledger(data), ledger(before))
+    assert.deepEqual(data.tutup.map(t => t.ym), ['2027-01', '2026-12'])
+    assert.ok(data.tutup[1].masuk > 0 && data.tutup[1].keluar > 0)
+    assert.equal(Number(data.prevPemasukan), 55000)
+    await t.ke('setting')
+    await t.tekan('Desember 2026')
+    await t.ada('Perbarui catatan Desember 2026')
+    await t.tekan('Perbarui catatan Desember 2026')
+    await t.simpan()
+    await t.tanpaLembar()
+    await t.p.waitForTimeout(2000)
+    assert.deepEqual(t.akun.data.tutup, data.tutup)
+    assert.deepEqual(t.akun.data.dompet, data.dompet)
+    assert.deepEqual(ledger(t.akun.data), ledger(data))
+  })
   uji('keluhan: mulai lagi dan tombol aman dari notch ' + lebar, { data: akun({ txs: [], dompet: [], amplop: [], utang: [], goals: [] }), lebar, hp }, async t => {
     await t.ke('home')
     const p = t.p
